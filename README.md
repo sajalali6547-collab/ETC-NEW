@@ -1,0 +1,12 @@
+# ETC-NEW Demo Videos (v0.1.0-demo)
+
+Rendered Class 10 Ohm's Law lessons using local **Piper TTS** + **FFmpeg/libass** (`Noto Sans Devanagari`) with zero paid APIs.
+
+| File | Language | Format | Duration | Size |
+| :--- | :--- | :--- | :--- | :--- |
+| [etc_ohms_law_en_9x16.mp4](https://github.com/sajalali6547-collab/ETC-NEW/raw/demo-videos/etc_ohms_law_en_9x16.mp4) | English (`en_US-lessac-medium`) | `1080×1920` (30 fps) | `27.0s` | `2.6 MB` |
+| [etc_ohms_law_en_16x9.mp4](https://github.com/sajalali6547-collab/ETC-NEW/raw/demo-videos/etc_ohms_law_en_16x9.mp4) | English (`en_US-lessac-medium`) | `1920×1080` (30 fps) | `27.0s` | `2.6 MB` |
+| [etc_ohms_law_hi_9x16.mp4](https://github.com/sajalali6547-collab/ETC-NEW/raw/demo-videos/etc_ohms_law_hi_9x16.mp4) | Hindi (`hi_IN-priyamvada-medium`) | `1080×1920` (30 fps) | `36.5s` | `2.8 MB` |
+| [etc_ohms_law_hi_16x9.mp4](https://github.com/sajalali6547-collab/ETC-NEW/raw/demo-videos/etc_ohms_law_hi_16x9.mp4) | Hindi (`hi_IN-priyamvada-medium`) | `1920×1080` (30 fps) | `36.5s` | `2.9 MB` |
+
+Source code lives on the [`main`](https://github.com/sajalali6547-collab/ETC-NEW/tree/main) branch.
