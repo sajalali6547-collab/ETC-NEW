@@ -10,3 +10,9 @@ Rendered Class 10 Ohm's Law lessons using local **Piper TTS** + **FFmpeg/libass*
 | [etc_ohms_law_hi_16x9.mp4](https://github.com/sajalali6547-collab/ETC-NEW/raw/demo-videos/etc_ohms_law_hi_16x9.mp4) | Hindi (`hi_IN-priyamvada-medium`) | `1920×1080` (30 fps) | `36.5s` | `2.9 MB` |
 
 Source code lives on the [`main`](https://github.com/sajalali6547-collab/ETC-NEW/tree/main) branch.
+
+## Assamese GK Quiz (v0.2.0-assamese-quiz)
+
+| File | Language / Voice | Format | Duration | Size |
+| :--- | :--- | :--- | :--- | :--- |
+| [brahmaputra_gk_quiz_as_16x9.mp4](https://github.com/sajalali6547-collab/ETC-NEW/raw/demo-videos/brahmaputra_gk_quiz_as_16x9.mp4) | Assamese (`indic-tiny-tts-assamese`, female, ONNX) | `1920×1080` (30 fps) | `10:10` | `30.2 MB` |
