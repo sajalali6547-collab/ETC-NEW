@@ -1,0 +1,69 @@
+brand:
+  name: "Excellence Tuition Centre"
+  short_name: "ETC"
+  primary_color: "#1E3A8A"
+  accent_color: "#F59E0B"
+  background_dark: "#0F172A"
+  background_light: "#1E293B"
+  text_color: "#F8FAFC"
+  watermark_enabled: true
+
+render:
+  fps: 30
+  video_codec: "libx264"
+  audio_codec: "aac"
+  audio_bitrate: "192k"
+  crf: 22
+  preset: "medium"
+  clip_extension_mode: "loop_crossfade"
+  tail_pad_s: 0.25
+  transition_duration_s: 0.35
+  bgm_volume: 0.14
+  target_lufs: -16.0
+
+fonts:
+  en: "Noto Sans"
+  hi: "Noto Sans Devanagari"
+
+aspect_ratios:
+  "9:16":
+    width: 1080
+    height: 1920
+    subtitle_margin_v: 280
+    subtitle_font_size: 56
+  "16:9":
+    width: 1920
+    height: 1080
+    subtitle_margin_v: 90
+    subtitle_font_size: 46
+
+providers:
+  script: "json_file"
+  tts: "silence_stub"
+  visual: "procedural_cpu"
+  align: "heuristic"
+
+ollama:
+  base_url: "http://127.0.0.1:11434"
+  model: "qwen2.5:7b-instruct"
+  timeout_s: 120
+
+comfyui:
+  base_url: "http://127.0.0.1:8188"
+  workflow_path: ""
+  timeout_s: 600
+
+piper:
+  binary: "piper"
+  models:
+    en: ""
+    hi: ""
+
+whisper:
+  model_size: "small"
+  device: "cpu"
+  compute_type: "int8"
+
+paths:
+  runs_dir: "runs"
+  bgm_path: ""

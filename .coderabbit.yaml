@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=https://www.coderabbit.ai/integrations/schema.v2.json
+language: "en-US"
+enable_free_tier: true
+reviews:
+  profile: "assertive"
+  high_level_summary: true
+  collapse_walkthrough: false
+  auto_review:
+    enabled: true
+    drafts: false
+    base_branches:
+      - "main"
+  path_instructions:
+    - path: "src/etc_video/providers/**"
+      instructions: >-
+        Ensure providers stay strictly local/open-source with zero paid cloud API keys
+        and fail with clear actionable error messages when optional local deps/GPUs are missing.
+    - path: "src/etc_video/render/**"
+      instructions: >-
+        Verify FFmpeg filter paths are properly escaped, Devanagari captions use libass
+        with HarfBuzz-friendly fonts (Noto Sans Devanagari), and both 9:16 and 16:9 safe margins are preserved.
+    - path: "tests/**"
+      instructions: >-
+        Keep CI tests GPU-free and offline; mock external local services (Ollama, ComfyUI).
+  tools:
+    ruff:
+      enabled: true
+      config_file: "pyproject.toml"
+chat:
+  auto_reply: true

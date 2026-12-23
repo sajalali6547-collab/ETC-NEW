@@ -1,0 +1,43 @@
+{
+  "job_id": "pythagoras_en_demo",
+  "title": "Pythagoras Theorem in 30 Seconds",
+  "subject": "Mathematics",
+  "language": "en",
+  "aspect_ratios": ["9:16", "16:9"],
+  "brand": "Excellence Tuition Centre",
+  "scenes": [
+    {
+      "id": "scene_01",
+      "narration_text": "Welcome to Excellence Tuition Centre. Today we master the Pythagoras Theorem.",
+      "on_screen_text": "Pythagoras Theorem",
+      "formula_or_bullets": ["Right-angled triangles only", "a² + b² = c²"],
+      "visual_prompt": "Clean dark-blue classroom motion graphic showing a glowing amber right-angled triangle forming step by step",
+      "visual_mode": "ai_video",
+      "target_duration_s": 3.2,
+      "transition": "fade",
+      "seed": 11
+    },
+    {
+      "id": "scene_02",
+      "narration_text": "In a right triangle, the square of the hypotenuse equals the sum of the squares of the other two sides.",
+      "on_screen_text": "Example: 3, 4, 5 Triangle",
+      "formula_or_bullets": ["3² + 4² = 9 + 16 = 25", "c = √25 = 5"],
+      "visual_prompt": "Animated math visualization showing three glowing squares attached to sides 3, 4, and 5 of a right triangle",
+      "visual_mode": "manim",
+      "target_duration_s": 3.6,
+      "transition": "wipeleft",
+      "seed": 22
+    },
+    {
+      "id": "scene_03",
+      "narration_text": "Follow Excellence Tuition Centre for daily quick revision lessons.",
+      "on_screen_text": "Keep Practicing!",
+      "formula_or_bullets": ["Try: a = 6, b = 8 → c = ?"],
+      "visual_prompt": "Minimalist educational outro screen with golden particles and subtle geometric grid animation",
+      "visual_mode": "slide_motion",
+      "target_duration_s": 2.8,
+      "transition": "fade",
+      "seed": 33
+    }
+  ]
+}

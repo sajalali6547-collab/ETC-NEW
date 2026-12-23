@@ -1,0 +1,54 @@
+{
+  "job_id": "etc_ohms_law_hi",
+  "title": "ओम का नियम — आसान भाषा में (कक्षा 10)",
+  "subject": "Physics",
+  "language": "hi",
+  "aspect_ratios": ["9:16", "16:9"],
+  "brand": "Excellence Tuition Centre",
+  "scenes": [
+    {
+      "id": "scene_01",
+      "narration_text": "एक्सीलेंस ट्यूशन सेंटर में आपका स्वागत है। आज हम कक्षा दस का सबसे ज़रूरी नियम, ओम का नियम सीखेंगे।",
+      "on_screen_text": "ओम का नियम",
+      "formula_or_bullets": ["कक्षा 10 भौतिक विज्ञान", "V = I × R"],
+      "visual_prompt": "Clean dark-navy educational animation showing a glowing golden electric circuit with flowing blue electron particles",
+      "visual_mode": "ai_video",
+      "target_duration_s": 4.0,
+      "transition": "fade",
+      "seed": 401
+    },
+    {
+      "id": "scene_02",
+      "narration_text": "यदि तापमान स्थिर रहे, तो किसी चालक में बहने वाली विद्युत धारा, उसके सिरों के बीच के विभवांतर के समानुपाती होती है।",
+      "on_screen_text": "मुख्य सिद्धांत",
+      "formula_or_bullets": ["V ∝ I  (स्थिर तापमान पर)", "V = I × R  (R = प्रतिरोध, ओम Ω)"],
+      "visual_prompt": "Minimalist glowing physics diagram comparing voltage push, electric current flow, and resistance inside a copper wire",
+      "visual_mode": "slide_motion",
+      "target_duration_s": 5.0,
+      "transition": "wipeleft",
+      "seed": 402
+    },
+    {
+      "id": "scene_03",
+      "narration_text": "एक आसान उदाहरण देखें। बारह वोल्ट की बैटरी और चार ओम के प्रतिरोध के लिए, धारा बारह बटे चार, यानी तीन एम्पीयर होगी।",
+      "on_screen_text": "हल उदाहरण",
+      "formula_or_bullets": ["दिया है: V = 12 V,  R = 4 Ω", "I = V / R = 12 / 4 = 3 A"],
+      "visual_prompt": "Animated chalkboard style electric circuit with a 12V battery and 4 ohm resistor showing glowing 3A current readout",
+      "visual_mode": "manim",
+      "target_duration_s": 5.5,
+      "transition": "fade",
+      "seed": 403
+    },
+    {
+      "id": "scene_04",
+      "narration_text": "परीक्षा की तैयारी के लिए इसे सेव करें। और कमेंट में बताएं, बीस वोल्ट और पाँच ओम पर धारा कितनी होगी?",
+      "on_screen_text": "आपकी बारी!",
+      "formula_or_bullets": ["V = 20 V,  R = 5 Ω  →  I = ?", "Excellence Tuition Centre"],
+      "visual_prompt": "Minimalist educational outro screen with golden glowing circuit traces and subtle geometric grid motion",
+      "visual_mode": "slide_motion",
+      "target_duration_s": 4.0,
+      "transition": "fade",
+      "seed": 404
+    }
+  ]
+}

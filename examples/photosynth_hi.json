@@ -1,0 +1,32 @@
+{
+  "job_id": "photosynth_hi_demo",
+  "title": "प्रकाश संश्लेषण क्या है?",
+  "subject": "Science",
+  "language": "hi",
+  "aspect_ratios": ["9:16", "16:9"],
+  "brand": "Excellence Tuition Centre",
+  "scenes": [
+    {
+      "id": "scene_01",
+      "narration_text": "एक्सीलेंस ट्यूशन सेंटर में आपका स्वागत है। आज हम प्रकाश संश्लेषण सीखेंगे।",
+      "on_screen_text": "प्रकाश संश्लेषण",
+      "formula_or_bullets": ["पौधे अपना भोजन स्वयं बनाते हैं"],
+      "visual_prompt": "Vibrant animated sunlit green leaf absorbing golden rays of sunlight in a clean educational science style",
+      "visual_mode": "ai_video",
+      "target_duration_s": 3.2,
+      "transition": "fade",
+      "seed": 101
+    },
+    {
+      "id": "scene_02",
+      "narration_text": "पौधे सूर्य के प्रकाश, पानी और कार्बन डाइऑक्साइड से ग्लूकोज़ और ऑक्सीजन बनाते हैं।",
+      "on_screen_text": "मुख्य समीकरण",
+      "formula_or_bullets": ["CO₂ + H₂O + सूर्य का प्रकाश", "→ ग्लूकोज़ + O₂"],
+      "visual_prompt": "Educational 3D animation of water molecules and carbon dioxide entering a leaf chloroplast and releasing oxygen bubbles",
+      "visual_mode": "ai_video",
+      "target_duration_s": 3.6,
+      "transition": "fade",
+      "seed": 202
+    }
+  ]
+}

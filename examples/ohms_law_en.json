@@ -1,0 +1,54 @@
+{
+  "job_id": "etc_ohms_law_en",
+  "title": "Ohm's Law Made Easy (Class 10 Physics)",
+  "subject": "Physics",
+  "language": "en",
+  "aspect_ratios": ["9:16", "16:9"],
+  "brand": "Excellence Tuition Centre",
+  "scenes": [
+    {
+      "id": "scene_01",
+      "narration_text": "Welcome to Excellence Tuition Centre! In one minute, let's master Ohm's Law for Class 10 exams.",
+      "on_screen_text": "Ohm's Law",
+      "formula_or_bullets": ["Class 10 Physics • Quick Revision", "V = I × R"],
+      "visual_prompt": "Clean dark-navy educational animation showing a glowing golden electric circuit with flowing blue electron particles",
+      "visual_mode": "ai_video",
+      "target_duration_s": 4.0,
+      "transition": "fade",
+      "seed": 301
+    },
+    {
+      "id": "scene_02",
+      "narration_text": "At constant temperature, the current through a conductor is directly proportional to the potential difference across its ends.",
+      "on_screen_text": "The Core Statement",
+      "formula_or_bullets": ["V ∝ I  (at constant temperature)", "V = I × R  (R = Resistance in Ω)"],
+      "visual_prompt": "Minimalist glowing physics diagram comparing voltage push, electric current flow, and resistance inside a copper wire",
+      "visual_mode": "slide_motion",
+      "target_duration_s": 5.0,
+      "transition": "wipeleft",
+      "seed": 302
+    },
+    {
+      "id": "scene_03",
+      "narration_text": "Try this quick example. If a twelve volt battery connects to a four ohm resistor, the current is twelve divided by four, which equals three amperes.",
+      "on_screen_text": "Solved Example",
+      "formula_or_bullets": ["Given: V = 12 V,  R = 4 Ω", "I = V / R = 12 / 4 = 3 A"],
+      "visual_prompt": "Animated chalkboard style electric circuit with a 12V battery and 4 ohm resistor showing glowing 3A current readout",
+      "visual_mode": "manim",
+      "target_duration_s": 5.5,
+      "transition": "fade",
+      "seed": 303
+    },
+    {
+      "id": "scene_04",
+      "narration_text": "Save this video for exam revision, and comment the current when voltage is twenty volts and resistance is five ohms!",
+      "on_screen_text": "Your Turn!",
+      "formula_or_bullets": ["V = 20 V,  R = 5 Ω  →  I = ?", "Excellence Tuition Centre"],
+      "visual_prompt": "Minimalist educational outro screen with golden glowing circuit traces and subtle geometric grid motion",
+      "visual_mode": "slide_motion",
+      "target_duration_s": 4.0,
+      "transition": "fade",
+      "seed": 304
+    }
+  ]
+}
