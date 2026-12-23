@@ -15,5 +15,6 @@ runs/
 assets/voices/*.onnx
 assets/voices/*.onnx.json
 assets/voices/*.part
+assets/voices/indic-tiny-tts-assamese/
 config/local.yaml
 
