@@ -16,3 +16,9 @@ Source code lives on the [`main`](https://github.com/sajalali6547-collab/ETC-NEW
 | File | Language / Voice | Format | Duration | Size |
 | :--- | :--- | :--- | :--- | :--- |
 | [brahmaputra_gk_quiz_as_16x9.mp4](https://github.com/sajalali6547-collab/ETC-NEW/raw/demo-videos/brahmaputra_gk_quiz_as_16x9.mp4) | Assamese (`indic-tiny-tts-assamese`, female, ONNX) | `1920×1080` (30 fps) | `10:10` | `30.2 MB` |
+
+## Animated Hindi Pythagoras Theorem Short (v0.3.0-pythagoras-hindi)
+
+| File | Language / Audio | Format | Duration | Size |
+| :--- | :--- | :--- | :--- | :--- |
+| [etc_pythagoras_animated_hi_9x16.mp4](https://github.com/sajalali6547-collab/ETC-NEW/raw/demo-videos/etc_pythagoras_animated_hi_9x16.mp4) | Hindi (`hi_IN-priyamvada-medium`, ducked BGM, `-14.00 LUFS`) | `1080×1920` (30 fps) | `40.7s` | `2.4 MB` |
