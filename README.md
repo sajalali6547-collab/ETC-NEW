@@ -22,3 +22,9 @@ Source code lives on the [`main`](https://github.com/sajalali6547-collab/ETC-NEW
 | File | Language / Audio | Format | Duration | Size |
 | :--- | :--- | :--- | :--- | :--- |
 | [etc_pythagoras_animated_hi_9x16.mp4](https://github.com/sajalali6547-collab/ETC-NEW/raw/demo-videos/etc_pythagoras_animated_hi_9x16.mp4) | Hindi (`hi_IN-priyamvada-medium`, ducked BGM, `-14.00 LUFS`) | `1080×1920` (30 fps) | `40.7s` | `2.4 MB` |
+
+## Brahmaputra River: 5 Exam Traps (Assamese, v0.4.0-brahmaputra-5traps-as)
+
+| File | Language / Audio | Format | Duration | Size |
+| :--- | :--- | :--- | :--- | :--- |
+| [brahmaputra_5traps_as_16x9.mp4](https://github.com/sajalali6547-collab/ETC-NEW/raw/demo-videos/brahmaputra_5traps_as_16x9.mp4) | Assamese (`indic-tiny-tts-assamese`, ducked BGM, `-14.00 LUFS`) | `1920×1080` (30 fps) | `5:20` | `12.4 MB` |
