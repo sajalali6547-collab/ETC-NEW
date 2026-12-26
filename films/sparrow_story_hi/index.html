@@ -1,0 +1,1100 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>नन्ही गौरैया और चाँदनी नदी — Paper-Lantern Film</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    background: #070b18;
+  }
+  canvas {
+    display: block;
+    width: 1920px;
+    height: 1080px;
+  }
+</style>
+</head>
+<body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<script>
+(() => {
+  'use strict';
+
+  const W = 1920;
+  const H = 1080;
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d', { alpha: false });
+
+  // Offscreen buffers for smooth chapter cross-dissolves
+  const bufA = document.createElement('canvas');
+  bufA.width = W; bufA.height = H;
+  const ctxA = bufA.getContext('2d');
+  const bufB = document.createElement('canvas');
+  bufB.width = W; bufB.height = H;
+  const ctxB = bufB.getContext('2d');
+
+  // Seeded deterministic PRNG (zero Math.random / Date.now!)
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // Pre-baked paper fiber grain canvas (drawn once at init)
+  function makeGrainCanvas() {
+    const gc = document.createElement('canvas');
+    gc.width = 512; gc.height = 512;
+    const gx = gc.getContext('2d');
+    const rng = mulberry32(1337);
+    const img = gx.createImageData(512, 512);
+    const d = img.data;
+    for (let i = 0; i < d.length; i += 4) {
+      const v = 122 + (rng() - 0.5) * 44;
+      d[i] = v + 6;
+      d[i + 1] = v + 2;
+      d[i + 2] = v - 4;
+      d[i + 3] = 18;
+    }
+    gx.putImageData(img, 0, 0);
+    gx.strokeStyle = 'rgba(255,244,220,0.03)';
+    gx.lineWidth = 1;
+    for (let i = 0; i < 360; i++) {
+      const x = rng() * 512, y = rng() * 512;
+      const a = rng() * Math.PI * 2, len = 8 + rng() * 18;
+      gx.beginPath();
+      gx.moveTo(x, y);
+      gx.lineTo(x + Math.cos(a) * len, y + Math.sin(a) * len);
+      gx.stroke();
+    }
+    return gc;
+  }
+
+  // Pre-baked static vignette overlay (avoids recreating gradient every frame)
+  function makeVignetteCanvas() {
+    const vc = document.createElement('canvas');
+    vc.width = W; vc.height = H;
+    const vx = vc.getContext('2d');
+    const vg = vx.createRadialGradient(W * 0.5, H * 0.44, H * 0.36, W * 0.5, H * 0.5, W * 0.65);
+    vg.addColorStop(0, 'rgba(0,0,0,0)');
+    vg.addColorStop(0.80, 'rgba(3,5,12,0.20)');
+    vg.addColorStop(1, 'rgba(2,4,9,0.68)');
+    vx.fillStyle = vg;
+    vx.fillRect(0, 0, W, H);
+    // Quiet dark bottom band behind HarfBuzz Devanagari subtitles
+    const subGrad = vx.createLinearGradient(0, H - 180, 0, H);
+    subGrad.addColorStop(0, 'rgba(4,7,16,0)');
+    subGrad.addColorStop(0.55, 'rgba(4,7,16,0.50)');
+    subGrad.addColorStop(1, 'rgba(4,7,16,0.82)');
+    vx.fillStyle = subGrad;
+    vx.fillRect(0, H - 180, W, 180);
+    return vc;
+  }
+
+  // Pre-baked paper-fiber pattern overlay canvas (full 1920x1080 tiled once!)
+  function makeFullGrainCanvas() {
+    const fg = document.createElement('canvas');
+    fg.width = W; fg.height = H;
+    const fx = fg.getContext('2d');
+    const pat = fx.createPattern(makeGrainCanvas(), 'repeat');
+    fx.fillStyle = pat;
+    fx.fillRect(0, 0, W, H);
+    fx.drawImage(makeVignetteCanvas(), 0, 0);
+    return fg;
+  }
+
+  const overlayCanvas = makeFullGrainCanvas();
+
+  // Deterministic scene props
+  const rngStar = mulberry32(2026);
+  const STARS = Array.from({ length: 120 }, () => ({
+    x: rngStar() * W,
+    y: 25 + rngStar() * 480,
+    r: 0.9 + rngStar() * 2.1,
+    ph: rngStar() * Math.PI * 2,
+    sp: 0.9 + rngStar() * 2.0,
+  }));
+
+  const rngFly = mulberry32(9001);
+  const FIREFLIES = Array.from({ length: 64 }, (_, i) => ({
+    u: i / 64,
+    seed: rngFly(),
+    offX: (rngFly() - 0.5) * 120,
+    offY: (rngFly() - 0.5) * 100,
+    ph: rngFly() * Math.PI * 2,
+    sp: 0.6 + rngFly() * 1.3,
+    r: 2.3 + rngFly() * 3.6,
+  }));
+
+  const rngRain = mulberry32(4444);
+  const RAINDROPS = Array.from({ length: 140 }, () => ({
+    x: rngRain() * (W + 300) - 100,
+    y: rngRain() * H,
+    len: 26 + rngRain() * 38,
+    sp: 620 + rngRain() * 340,
+  }));
+
+  const rngLan = mulberry32(7777);
+  const LOTUS_LANTERNS = Array.from({ length: 11 }, (_, i) => ({
+    phaseU: i / 11,
+    lane: rngLan(),
+    ph: rngLan() * Math.PI * 2,
+    scale: 0.78 + rngLan() * 0.44,
+    sp: 0.022 + rngLan() * 0.014, // normalized progress per second across river channel
+  }));
+
+  const rngBamboo = mulberry32(31415);
+  const BAMBOO_LEFT = Array.from({ length: 8 }, (_, i) => ({
+    x: 28 + i * 42 + (rngBamboo() - 0.5) * 16,
+    w: 11 + rngBamboo() * 9,
+    h: 410 + rngBamboo() * 260,
+    lean: (rngBamboo() - 0.42) * 0.11,
+    ph: rngBamboo() * Math.PI * 2,
+  }));
+
+  const rngHill = mulberry32(5555);
+  const REEDS_FRONT = Array.from({ length: 30 }, (_, i) => ({
+    x: i * 68 + (rngHill() - 0.5) * 30,
+    h: 58 + rngHill() * 104,
+    lean: (rngHill() - 0.5) * 0.25,
+    ph: rngHill() * Math.PI * 2,
+  }));
+
+  // Helpers
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const smooth = t => {
+    const x = clamp(t, 0, 1);
+    return x * x * (3 - 2 * x);
+  };
+  const flicker = t => 1 + 0.05 * Math.sin(7.3 * t) * Math.sin(3.1 * t);
+
+  function hexToRgb(h) {
+    const n = parseInt(h.slice(1), 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  function mixColor(c1, c2, f) {
+    const a = hexToRgb(c1), b = hexToRgb(c2);
+    const k = clamp(f, 0, 1);
+    return `rgb(${Math.round(lerp(a[0], b[0], k))},${Math.round(lerp(a[1], b[1], k))},${Math.round(lerp(a[2], b[2], k))})`;
+  }
+
+  // Coherent paper-lantern color ladders per scene (bright translucent back -> dark front)
+  const PALETTES = {
+    village:   { skyTop: '#0b1636', skyBot: '#3c5f99', moon: '#ffe7a6', far: '#5573ab', mid: '#2f497d', near: '#18294f', front: '#091022', waterTop: '#243c6b', waterBot: '#0d1935', rim: 'rgba(255,216,148,0.46)', rain: 0, storm: 0 },
+    friends:   { skyTop: '#0d1a3d', skyBot: '#466a9e', moon: '#ffeaad', far: '#5d7db4', mid: '#335086', near: '#1b2d55', front: '#0a1124', waterTop: '#2a4676', waterBot: '#0f1c38', rim: 'rgba(255,222,155,0.48)', rain: 0, storm: 0 },
+    clouds:    { skyTop: '#0a1124', skyBot: '#293857', moon: '#d6cfa8', far: '#39496b', mid: '#222f4d', near: '#131c33', front: '#070b17', waterTop: '#1c2842', waterBot: '#0a1020', rim: 'rgba(170,192,226,0.28)', rain: 0.45, storm: 0.65 },
+    rising:    { skyTop: '#080e1f', skyBot: '#21304f', moon: '#b9b89e', far: '#304061', mid: '#1c2845', near: '#10192e', front: '#060a14', waterTop: '#182540', waterBot: '#080e1d', rim: 'rgba(155,180,220,0.26)', rain: 0.90, storm: 0.92 },
+    idea:      { skyTop: '#0a1026', skyBot: '#2f3d61', moon: '#dcd0a2', far: '#3e4e73', mid: '#243152', near: '#141d36', front: '#070c18', waterTop: '#1e2c4a', waterBot: '#0b1224', rim: 'rgba(255,204,116,0.44)', rain: 0.62, storm: 0.72 },
+    fireflies: { skyTop: '#091129', skyBot: '#304269', moon: '#e8d7a4', far: '#40537c', mid: '#243558', near: '#131e38', front: '#070b17', waterTop: '#1e3050', waterBot: '#0a1326', rim: 'rgba(255,214,122,0.52)', rain: 0.40, storm: 0.45 },
+    rescue:    { skyTop: '#0b132b', skyBot: '#33466c', moon: '#ead8a2', far: '#43557e', mid: '#26365a', near: '#15203b', front: '#080c18', waterTop: '#213354', waterBot: '#0b1326', rim: 'rgba(255,212,122,0.50)', rain: 0.50, storm: 0.50 },
+    shelter:   { skyTop: '#101830', skyBot: '#464d6d', moon: '#f6d899', far: '#535d82', mid: '#2e3859', near: '#1a2039', front: '#090b16', waterTop: '#253152', waterBot: '#0d1326', rim: 'rgba(255,214,136,0.58)', rain: 0.14, storm: 0.22 },
+    lanterns:  { skyTop: '#0c1838', skyBot: '#4c5f94', moon: '#ffeab0', far: '#6279b0', mid: '#364d84', near: '#1d2d57', front: '#0a1022', waterTop: '#2a4173', waterBot: '#101b3a', rim: 'rgba(255,222,148,0.58)', rain: 0, storm: 0.06 },
+    goodnight: { skyTop: '#070e26', skyBot: '#2f4578', moon: '#ffefc2', far: '#455c91', mid: '#263865', near: '#14203e', front: '#070b18', waterTop: '#1d2f58', waterBot: '#091126', rim: 'rgba(255,226,160,0.44)', rain: 0, storm: 0 },
+  };
+
+  function traceCurve(g, pts, closeToBottomY = null, shiftY = 0) {
+    g.beginPath();
+    g.moveTo(pts[0][0], pts[0][1] + shiftY);
+    for (let i = 1; i < pts.length; i++) {
+      const p0 = pts[i - 1], p1 = pts[i];
+      g.quadraticCurveTo(p0[0], p0[1] + shiftY, (p0[0] + p1[0]) * 0.5, (p0[1] + p1[1]) * 0.5 + shiftY);
+    }
+    const last = pts[pts.length - 1];
+    g.lineTo(last[0], last[1] + shiftY);
+    if (closeToBottomY !== null) {
+      g.lineTo(last[0], closeToBottomY);
+      g.lineTo(pts[0][0], closeToBottomY);
+      g.closePath();
+    }
+  }
+
+  // Fast crisp paper-cut ridge with offset translucent drop shadow (no slow CPU shadowBlur!)
+  function drawPaperRidge(g, pts, fill, rimColor, shadowAlpha = 0.28, bottomY = H + 40) {
+    if (shadowAlpha > 0.01) {
+      traceCurve(g, pts, bottomY, -10);
+      g.fillStyle = `rgba(0,0,0,${shadowAlpha * 0.55})`;
+      g.fill();
+      traceCurve(g, pts, bottomY, -4);
+      g.fillStyle = `rgba(0,0,0,${shadowAlpha * 0.7})`;
+      g.fill();
+    }
+    traceCurve(g, pts, bottomY, 0);
+    g.fillStyle = fill;
+    g.fill();
+    // Warm top rim highlight
+    traceCurve(g, pts, null, 0);
+    g.strokeStyle = rimColor;
+    g.lineWidth = 2.4;
+    g.stroke();
+  }
+
+  function ridgePts(baseY, amp, freq, phase, shiftX = 0) {
+    const pts = [];
+    for (let x = -180; x <= W + 200; x += 95) {
+      const nx = (x + shiftX) * freq;
+      const y = baseY
+        - Math.sin(nx + phase) * amp
+        - Math.sin(nx * 2.1 + phase * 1.7) * (amp * 0.42)
+        - Math.cos(nx * 0.55 - phase) * (amp * 0.28);
+      pts.push([x, y]);
+    }
+    return pts;
+  }
+
+  function drawGlow(g, x, y, r, rgbaColor, alpha = 1) {
+    if (alpha <= 0.01 || r <= 1) return;
+    g.save();
+    g.globalAlpha = alpha;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, rgbaColor);
+    gr.addColorStop(0.32, rgbaColor.replace(/[\d.]+\)$/, '0.38)'));
+    gr.addColorStop(1, 'rgba(255,210,120,0)');
+    g.fillStyle = gr;
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+  }
+
+  // Scalloped paper cloud sheet (fast offset shadow instead of shadowBlur)
+  function drawCloud(g, x, y, scale, fill, rim) {
+    const shape = () => {
+      g.beginPath();
+      g.moveTo(-160, 26);
+      g.bezierCurveTo(-175, -18, -110, -48, -68, -28);
+      g.bezierCurveTo(-48, -82, 34, -88, 62, -40);
+      g.bezierCurveTo(106, -56, 165, -24, 158, 22);
+      g.bezierCurveTo(148, 36, -142, 38, -160, 26);
+      g.closePath();
+    };
+    g.save();
+    g.translate(x, y);
+    g.scale(scale, scale);
+    g.save(); g.translate(0, 10); shape(); g.fillStyle = 'rgba(0,0,0,0.22)'; g.fill(); g.restore();
+    shape();
+    g.fillStyle = fill;
+    g.fill();
+    g.strokeStyle = rim;
+    g.lineWidth = 1.6;
+    g.stroke();
+    g.restore();
+  }
+
+  // Unified paper-cut Banyan Tree canopy (no overlapping internal rim arcs!)
+  function drawBanyanTree(g, baseX, baseY, scale, color, rim, t, warmShelter = 0) {
+    g.save();
+    g.translate(baseX, baseY);
+    g.scale(scale, scale);
+
+    if (warmShelter > 0.01) {
+      drawGlow(g, -40, -125, 320, `rgba(255,204,112,${0.56 * warmShelter})`, 1);
+      drawGlow(g, -20, -35, 240, `rgba(255,180,82,${0.52 * warmShelter})`, 1);
+    }
+
+    const puffs = [
+      [-190, -340, 106, 68],
+      [-105, -402, 134, 84],
+      [18, -424, 150, 92],
+      [136, -392, 128, 80],
+      [205, -330, 98, 62],
+      [-142, -318, 90, 56],
+      [68, -328, 110, 62],
+    ];
+
+    // Soft offset shadow behind unified canopy
+    g.fillStyle = 'rgba(0,0,0,0.24)';
+    for (const [px, py, rx, ry] of puffs) {
+      g.beginPath();
+      g.ellipse(px - 8, py + 12, rx + 3, ry + 3, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+
+    // Subtle warm outer rim behind top edge of canopy (clean unified silhouette!)
+    g.fillStyle = rim;
+    for (const [px, py, rx, ry] of puffs) {
+      g.beginPath();
+      g.ellipse(px, py - 3.5, rx + 1.5, ry + 1.5, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+
+    // Trunk & wide buttress roots seated deep into the hill
+    g.fillStyle = color;
+    g.beginPath();
+    g.moveTo(-108, 42);
+    g.quadraticCurveTo(-55, -70, -46, -210);
+    g.quadraticCurveTo(-105, -270, -195, -295);
+    g.lineTo(-182, -318);
+    g.quadraticCurveTo(-80, -290, -24, -238);
+    g.lineTo(18, -252);
+    g.quadraticCurveTo(95, -298, 178, -318);
+    g.lineTo(186, -294);
+    g.quadraticCurveTo(100, -262, 42, -200);
+    g.quadraticCurveTo(56, -75, 126, 44);
+    g.closePath();
+    g.fill();
+
+    // Gently swaying aerial roots
+    g.strokeStyle = color;
+    g.lineCap = 'round';
+    const roots = [
+      [-155, -290, -162, -62, 5],
+      [-122, -268, -125, -40, 4],
+      [-86, -245, -80, -46, 4.5],
+      [96, -262, 102, -40, 4],
+      [140, -286, 152, -58, 5],
+    ];
+    for (let i = 0; i < roots.length; i++) {
+      const [rx, ry, tx, ty, w] = roots[i];
+      const sway = Math.sin(t * 0.9 + i * 1.3) * 7;
+      g.lineWidth = w;
+      g.beginPath();
+      g.moveTo(rx, ry);
+      g.quadraticCurveTo(rx + sway, (ry + ty) * 0.5, tx + sway * 1.4, ty);
+      g.stroke();
+    }
+
+    // Unified dark paper canopy fill covering inner rim seams
+    g.fillStyle = color;
+    for (const [px, py, rx, ry] of puffs) {
+      g.beginPath();
+      g.ellipse(px, py, rx, ry, 0, 0, Math.PI * 2);
+      g.fill();
+    }
+
+    // Cozy nest tucked high on the left branch
+    g.fillStyle = '#3b2416';
+    g.strokeStyle = 'rgba(255,212,135,0.52)';
+    g.lineWidth = 1.6;
+    g.beginPath();
+    g.moveTo(-190, -298);
+    g.quadraticCurveTo(-150, -264, -108, -298);
+    g.closePath();
+    g.fill();
+    g.stroke();
+
+    g.restore();
+  }
+
+  function drawHangingLantern(g, x, y, t, glow = 1) {
+    const sway = Math.sin(t * 1.15) * 0.10;
+    g.save();
+    g.translate(x, y);
+    g.rotate(sway);
+    g.strokeStyle = 'rgba(255,220,150,0.48)';
+    g.lineWidth = 2;
+    g.beginPath();
+    g.moveTo(0, -110);
+    g.lineTo(0, -18);
+    g.stroke();
+
+    drawGlow(g, 0, 12, 130 * glow, `rgba(255,198,92,${0.62 * glow})`, 1);
+
+    g.fillStyle = '#ffcb6b';
+    g.strokeStyle = '#6a3812';
+    g.lineWidth = 2.4;
+    g.beginPath();
+    g.ellipse(0, 12, 24, 30, 0, 0, Math.PI * 2);
+    g.fill();
+    g.stroke();
+
+    g.strokeStyle = 'rgba(130,68,20,0.45)';
+    g.lineWidth = 1.4;
+    g.beginPath();
+    g.ellipse(0, 12, 12, 29, 0, 0, Math.PI * 2);
+    g.stroke();
+
+    g.fillStyle = '#2b160c';
+    g.fillRect(-13, -22, 26, 7);
+    g.fillRect(-11, 40, 22, 6);
+    g.strokeStyle = '#d96b38';
+    g.lineWidth = 3;
+    g.beginPath();
+    g.moveTo(0, 46);
+    g.lineTo(Math.sin(t * 2.1) * 4, 72);
+    g.stroke();
+    g.restore();
+  }
+
+  // Grounded cottage (extra tall base tucked cleanly behind foreground ridge!)
+  function drawCottage(g, x, y, scale, wallColor, winLit = 1) {
+    g.save();
+    g.translate(x, y);
+    g.scale(scale, scale);
+    g.fillStyle = wallColor;
+    g.beginPath();
+    g.moveTo(-46, 38);
+    g.lineTo(-46, -42);
+    g.lineTo(0, -76);
+    g.lineTo(46, -42);
+    g.lineTo(46, 38);
+    g.closePath();
+    g.fill();
+    // Eaves overhang
+    g.beginPath();
+    g.moveTo(-58, -38);
+    g.lineTo(0, -82);
+    g.lineTo(58, -38);
+    g.lineTo(50, -34);
+    g.lineTo(0, -71);
+    g.lineTo(-50, -34);
+    g.closePath();
+    g.fill();
+    if (winLit > 0.05) {
+      drawGlow(g, 0, -24, 52, `rgba(255,190,94,${0.55 * winLit})`, 1);
+      g.fillStyle = `rgba(255,212,122,${winLit})`;
+      g.fillRect(-11, -34, 22, 20);
+      g.strokeStyle = wallColor;
+      g.lineWidth = 2;
+      g.beginPath();
+      g.moveTo(0, -34); g.lineTo(0, -14);
+      g.moveTo(-11, -24); g.lineTo(11, -24);
+      g.stroke();
+    }
+    g.restore();
+  }
+
+  function drawSparrow(g, x, y, scale, dir, wingPhase, flying, t, halo = 0, sleep = false) {
+    g.save();
+    g.translate(x, y);
+    g.scale(scale * dir, scale);
+    if (halo > 0.01) {
+      drawGlow(g, 6, -6, 86, `rgba(255,214,120,${0.65 * halo})`, 1);
+    }
+
+    const sil = '#1b1416';
+    const rim = 'rgba(255,222,155,0.82)';
+    g.fillStyle = sil;
+    g.strokeStyle = rim;
+    g.lineWidth = 2;
+
+    g.save();
+    g.translate(-22, -4);
+    g.rotate(flying ? Math.sin(wingPhase * 0.5) * 0.16 : -0.18 + Math.sin(t * 2) * 0.05);
+    g.beginPath();
+    g.moveTo(0, 0);
+    g.lineTo(-28, -14);
+    g.lineTo(-22, 2);
+    g.closePath();
+    g.fill();
+    g.restore();
+
+    g.beginPath();
+    g.ellipse(0, 0, 24, 16, flying ? -0.12 : -0.05, 0, Math.PI * 2);
+    g.fill(); g.stroke();
+
+    g.save();
+    g.translate(-2, -6);
+    const wa = flying ? Math.sin(wingPhase) * 0.95 - 0.35 : -0.15 + Math.sin(t * 1.4) * 0.05;
+    g.rotate(wa);
+    g.beginPath();
+    if (flying) {
+      g.moveTo(0, 0);
+      g.quadraticCurveTo(-18, -42, -38, -22);
+      g.quadraticCurveTo(-20, -4, 0, 4);
+    } else {
+      g.ellipse(-4, 6, 15, 8, -0.35, 0, Math.PI * 2);
+    }
+    g.closePath();
+    g.fillStyle = '#2a1d1f';
+    g.fill(); g.stroke();
+    g.restore();
+
+    g.save();
+    g.translate(18, sleep ? -6 : -14);
+    g.rotate(sleep ? 0.35 : Math.sin(t * 1.8) * 0.06);
+    g.beginPath(); g.arc(0, 0, 12, 0, Math.PI * 2);
+    g.fillStyle = sil; g.fill(); g.stroke();
+
+    g.fillStyle = '#f2b866';
+    g.beginPath(); g.moveTo(10, -2); g.lineTo(22, 2); g.lineTo(10, 6); g.closePath(); g.fill();
+
+    if (sleep) {
+      g.strokeStyle = '#ffdf9e'; g.lineWidth = 1.8;
+      g.beginPath(); g.arc(3, -1, 3.2, 0.2, Math.PI - 0.2); g.stroke();
+    } else {
+      g.fillStyle = '#ffe5a3';
+      g.beginPath(); g.arc(4, -2, 2.4, 0, Math.PI * 2); g.fill();
+    }
+    g.restore();
+    g.restore();
+  }
+
+  function drawTurtle(g, x, y, scale, dir, t, swim = true) {
+    g.save();
+    g.translate(x, y);
+    g.scale(scale * dir, scale);
+    const sil = '#121b22';
+    const rim = 'rgba(255,214,142,0.62)';
+    const pad = swim ? Math.sin(t * 2.4) * 0.28 : 0;
+
+    g.fillStyle = sil;
+    g.save(); g.translate(22, 12); g.rotate(pad);
+    g.beginPath(); g.ellipse(6, 8, 16, 7, 0.35, 0, Math.PI * 2); g.fill();
+    g.restore();
+    g.save(); g.translate(-26, 12); g.rotate(-pad);
+    g.beginPath(); g.ellipse(-4, 8, 14, 6, -0.35, 0, Math.PI * 2); g.fill();
+    g.restore();
+
+    g.save();
+    g.translate(46, -2);
+    g.rotate(Math.sin(t * 1.1) * 0.06);
+    g.beginPath();
+    g.moveTo(-10, 4);
+    g.quadraticCurveTo(8, -14, 24, -6);
+    g.quadraticCurveTo(30, 4, 18, 10);
+    g.lineTo(-10, 10);
+    g.closePath();
+    g.fillStyle = sil; g.fill();
+    g.strokeStyle = rim; g.lineWidth = 1.8; g.stroke();
+    g.fillStyle = '#ffe5a3';
+    g.beginPath(); g.arc(17, -2, 2.2, 0, Math.PI * 2); g.fill();
+    g.restore();
+
+    g.beginPath();
+    g.moveTo(-48, 12);
+    g.quadraticCurveTo(-40, -34, 0, -36);
+    g.quadraticCurveTo(42, -34, 48, 12);
+    g.closePath();
+    g.fillStyle = '#1b262e';
+    g.fill();
+    g.strokeStyle = rim;
+    g.lineWidth = 2.4;
+    g.stroke();
+
+    g.strokeStyle = 'rgba(255,204,120,0.34)';
+    g.lineWidth = 1.5;
+    g.beginPath(); g.arc(0, -10, 15, Math.PI, 0); g.stroke();
+    g.beginPath(); g.moveTo(-24, 6); g.lineTo(-14, -18); g.moveTo(24, 6); g.lineTo(14, -18); g.stroke();
+    g.restore();
+  }
+
+  function drawRabbit(g, x, y, scale, dir, t, scared = false, sleep = false) {
+    g.save();
+    g.translate(x, y);
+    g.scale(scale * dir, scale);
+    const sil = '#19141d';
+    const rim = 'rgba(255,220,158,0.70)';
+    g.translate(scared ? Math.sin(t * 28) * 1.5 : 0, 0);
+
+    g.fillStyle = sil;
+    g.strokeStyle = rim;
+    g.lineWidth = 1.8;
+    g.beginPath(); g.arc(-22, -4, 7.5, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.beginPath(); g.ellipse(0, -8, 22, 16, -0.1, 0, Math.PI * 2); g.fill(); g.stroke();
+
+    g.save();
+    g.translate(16, sleep ? -18 : -26);
+    g.rotate(sleep ? 0.35 : (scared ? -0.12 : 0));
+    g.beginPath(); g.arc(0, 0, 12.5, 0, Math.PI * 2); g.fill(); g.stroke();
+
+    const earTilt = scared ? -0.65 : (sleep ? -0.9 : -0.18 + Math.sin(t * 1.4) * 0.05);
+    g.save(); g.rotate(earTilt);
+    g.beginPath(); g.ellipse(-4, -22, 4.5, 16, -0.15, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.restore();
+    g.save(); g.rotate(earTilt + 0.25);
+    g.beginPath(); g.ellipse(2, -20, 4, 14, 0.08, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.restore();
+
+    if (!sleep) {
+      g.fillStyle = '#ffe5a3';
+      g.beginPath(); g.arc(5, -2, 2.2, 0, Math.PI * 2); g.fill();
+    } else {
+      g.strokeStyle = '#ffe5a3'; g.lineWidth = 1.5;
+      g.beginPath(); g.arc(4, -1, 3, 0.2, Math.PI - 0.2); g.stroke();
+    }
+    g.restore();
+    g.restore();
+  }
+
+  function drawSquirrel(g, x, y, scale, dir, t, shiver = false) {
+    g.save();
+    g.translate(x + (shiver ? Math.sin(t * 32 + x) * 1.4 : 0), y);
+    g.scale(scale * dir, scale);
+    g.fillStyle = '#1f1618';
+    g.strokeStyle = 'rgba(255,214,142,0.65)';
+    g.lineWidth = 1.6;
+    g.beginPath();
+    g.moveTo(-10, -4);
+    g.bezierCurveTo(-30, -8, -32, -38, -12, -36);
+    g.bezierCurveTo(-4, -34, -14, -16, -6, -10);
+    g.closePath();
+    g.fill(); g.stroke();
+    g.beginPath(); g.ellipse(0, -8, 12, 9, -0.2, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.beginPath(); g.arc(10, -18, 7.5, 0, Math.PI * 2); g.fill(); g.stroke();
+    g.fillStyle = '#ffe5a3';
+    g.beginPath(); g.arc(13, -19, 1.7, 0, Math.PI * 2); g.fill();
+    g.restore();
+  }
+
+  function drawLotusLantern(g, x, y, scale, t, ph) {
+    const bob = Math.sin(t * 1.9 + ph) * 3.2;
+    g.save();
+    g.translate(x, y + bob);
+    g.scale(scale, scale);
+
+    const rg = g.createLinearGradient(0, 6, 0, 74);
+    rg.addColorStop(0, 'rgba(255,204,104,0.52)');
+    rg.addColorStop(1, 'rgba(255,170,60,0)');
+    g.fillStyle = rg;
+    g.beginPath();
+    g.ellipse(0, 38, 18 + Math.sin(t * 3 + ph) * 3.5, 34, 0, 0, Math.PI * 2);
+    g.fill();
+
+    drawGlow(g, 0, -10, 66 * flicker(t + ph), 'rgba(255,208,108,0.68)', 1);
+
+    g.fillStyle = '#182b2e';
+    g.beginPath(); g.ellipse(0, 4, 24, 6.5, 0, 0, Math.PI * 2); g.fill();
+
+    g.fillStyle = '#ffd58a';
+    g.strokeStyle = '#6b3a12';
+    g.lineWidth = 1.2;
+    for (const a of [-0.65, -0.32, 0, 0.32, 0.65]) {
+      g.save();
+      g.rotate(a);
+      g.beginPath();
+      g.moveTo(-6, 2);
+      g.quadraticCurveTo(0, -24, 6, 2);
+      g.closePath();
+      g.fill(); g.stroke();
+      g.restore();
+    }
+    g.fillStyle = '#fff6cf';
+    g.beginPath(); g.arc(0, -10, 6, 0, Math.PI * 2); g.fill();
+    g.restore();
+  }
+
+  function drawScene(g, sceneId, t, u) {
+    const P = PALETTES[sceneId] || PALETTES.village;
+    const driftX = Math.sin(t * 0.23) * 4 + Math.sin(t * 0.51) * 2;
+    const driftY = Math.cos(t * 0.19) * 3;
+
+    // Backlit sky sheet
+    const skyG = g.createLinearGradient(0, 0, 0, H * 0.72);
+    skyG.addColorStop(0, P.skyTop);
+    skyG.addColorStop(1, P.skyBot);
+    g.fillStyle = skyG;
+    g.fillRect(0, 0, W, H);
+
+    // Soft backlit storm flash pulse (never harsh strobe!)
+    if (P.storm > 0.5) {
+      const pulse = Math.pow(Math.max(0, Math.sin(t * 0.43) * Math.sin(t * 1.17)), 14);
+      if (pulse > 0.02) {
+        g.fillStyle = `rgba(190,210,255,${pulse * 0.22})`;
+        g.fillRect(0, 0, W, H * 0.68);
+      }
+    }
+
+    const moonX = (sceneId === 'lanterns' || sceneId === 'goodnight' ? 760 : 610) + driftX * 0.15;
+    const moonY = (sceneId === 'goodnight' ? 235 : 220) + driftY * 0.15;
+    const moonVis = P.storm > 0.55 ? lerp(0.55, 0.36, P.storm) : 1.0;
+
+    // Twinkling punched stars
+    const starAlpha = clamp(1 - P.storm * 0.90, 0.06, 1);
+    for (const s of STARS) {
+      const tw = 0.45 + 0.55 * Math.sin(t * s.sp + s.ph);
+      g.fillStyle = `rgba(255,244,210,${tw * starAlpha * 0.85})`;
+      g.beginPath();
+      g.arc(s.x + driftX * 0.08, s.y + driftY * 0.08, s.r, 0, Math.PI * 2);
+      g.fill();
+    }
+
+    // Glowing amber full moon + concentric paper halos
+    const mf = flicker(t);
+    drawGlow(g, moonX, moonY, 440 * mf, `rgba(255,222,150,${0.30 * moonVis})`, 1);
+    drawGlow(g, moonX, moonY, 210 * mf, `rgba(255,232,175,${0.56 * moonVis})`, 1);
+    g.save();
+    g.fillStyle = P.moon;
+    g.globalAlpha = moonVis;
+    g.beginPath(); g.arc(moonX, moonY, 88, 0, Math.PI * 2); g.fill();
+    g.strokeStyle = 'rgba(255,248,220,0.45)'; g.lineWidth = 3;
+    g.beginPath(); g.arc(moonX, moonY, 98, 0, Math.PI * 2); g.stroke();
+    g.restore();
+
+    // Storm clouds drifting smoothly over moon
+    const cloudCover = sceneId === 'clouds' ? smooth(u * 1.15)
+      : sceneId === 'lanterns' ? 1 - smooth(u * 0.95)
+      : sceneId === 'goodnight' ? 0
+      : P.storm;
+    if (cloudCover > 0.02) {
+      const cCol = mixColor('#314166', '#151e34', clamp(P.storm, 0, 1));
+      const cRim = 'rgba(182,198,228,0.22)';
+      g.save();
+      g.globalAlpha = clamp(cloudCover * 0.92, 0, 0.92);
+      drawCloud(g, lerp(-260, 620, cloudCover) + Math.sin(t * 0.14) * 35, 190, 1.9, cCol, cRim);
+      drawCloud(g, lerp(W + 240, 1120, cloudCover) - Math.sin(t * 0.11) * 30, 148, 1.7, cCol, cRim);
+      drawCloud(g, lerp(-180, 480, cloudCover) + Math.sin(t * 0.18) * 26, 260, 1.35, '#1a243d', cRim);
+      drawCloud(g, lerp(W + 180, 1480, cloudCover) - Math.cos(t * 0.13) * 22, 232, 1.45, '#1a243d', cRim);
+      g.restore();
+    }
+
+    // Far hill + cottages grounded solidly INTO the mid hill across the full 419s film!
+    drawPaperRidge(g, ridgePts(556, 86, 0.0028, 0.6, Math.sin(t * 0.05) * 28 + driftX * 0.4), P.far, P.rim, 0.20);
+    const lit = sceneId === 'rising' ? 0.55 : 0.95;
+    drawCottage(g, 330 + driftX * 0.5, 620, 0.68, P.mid, lit * mf);
+    drawCottage(g, 445 + driftX * 0.5, 626, 0.54, P.mid, lit * mf);
+    drawCottage(g, 555 + driftX * 0.5, 636, 0.48, P.mid, 0.85 * mf);
+
+    // Mid hill (covers bottom of cottages cleanly)
+    drawPaperRidge(g, ridgePts(614, 62, 0.0036, 2.2, Math.sin(t * 0.06) * 22 + driftX * 0.6), P.mid, P.rim, 0.28);
+
+    // River height rises gently in flood chapters
+    const riseAmt = sceneId === 'rising' ? smooth(u * 0.8) * 44
+      : sceneId === 'idea' ? 42
+      : sceneId === 'fireflies' ? 40
+      : sceneId === 'rescue' ? 36 - smooth(u) * 8
+      : sceneId === 'shelter' ? 18 - smooth(u) * 14
+      : 0;
+    const waterY = 702 - riseAmt;
+
+    // Animated moonlit river body
+    const wg = g.createLinearGradient(0, waterY, 0, H);
+    wg.addColorStop(0, P.waterTop);
+    wg.addColorStop(1, P.waterBot);
+    g.fillStyle = wg;
+    g.fillRect(0, waterY, W, H - waterY);
+
+    // Layered wave ridges
+    for (let layer = 0; layer < 3; layer++) {
+      const wy = waterY + 26 + layer * 54;
+      const col = mixColor(P.waterTop, P.front, 0.20 + layer * 0.22);
+      const pts = [];
+      for (let x = -140; x <= W + 160; x += 110) {
+        const y = wy + Math.sin(x * 0.011 + t * (0.9 + layer * 0.35) + layer * 1.6) * (6 + layer * 2.5);
+        pts.push([x, y]);
+      }
+      drawPaperRidge(g, pts, col, 'rgba(255,222,160,0.16)', 0.14);
+    }
+
+    // Glowing moon reflection path ABOVE the wave sheets (clearly visible in the river channel!)
+    if (moonVis > 0.25) {
+      g.save();
+      for (let i = 0; i < 12; i++) {
+        const ry = waterY + 12 + i * 17;
+        if (ry > H - 170) break;
+        const spread = 46 + i * 11;
+        const off = Math.sin(t * 2.2 + i * 0.9) * 16;
+        g.fillStyle = `rgba(255,226,154,${(0.32 - i * 0.022) * moonVis * mf})`;
+        g.fillRect(moonX - spread * 0.5 + off, ry, spread, 5);
+      }
+      g.restore();
+    }
+
+    // Raindrop ripples on the river surface during `clouds` / `rising`
+    if (sceneId === 'clouds' || sceneId === 'rising') {
+      g.strokeStyle = 'rgba(200,220,255,0.28)';
+      g.lineWidth = 1.6;
+      for (let i = 0; i < 12; i++) {
+        const rp = (t * 0.7 + i * 0.37) % 1;
+        const rx = 560 + ((i * 137) % 680);
+        const ry = waterY + 34 + ((i * 73) % 125);
+        g.globalAlpha = (1 - rp) * 0.55;
+        g.beginPath(); g.ellipse(rx, ry, rp * 40, rp * 9, 0, 0, Math.PI * 2); g.stroke();
+      }
+      g.globalAlpha = 1;
+    }
+
+    // Floating paper lotus lanterns DRAWN INSIDE the water layer (behind left/right banks!)
+    if (sceneId === 'lanterns' || sceneId === 'goodnight') {
+      const nLan = sceneId === 'lanterns' ? LOTUS_LANTERNS.length : 8;
+      for (let i = 0; i < nLan; i++) {
+        const L = LOTUS_LANTERNS[i];
+        const prog = (L.phaseU + t * (sceneId === 'goodnight' ? L.sp * 0.65 : L.sp)) % 1;
+        const lx = lerp(520, 1290, prog); // strictly inside the open moonlit river channel!
+        const ly = waterY + 32 + L.lane * 135;
+        drawLotusLantern(g, lx, ly, L.scale, t, L.ph);
+      }
+    }
+
+    // Left bamboo grove anchored BEHIND the left riverbank hill (no stray nodes below bank!)
+    for (const b of BAMBOO_LEFT) {
+      const sway = Math.sin(t * 0.8 + b.ph) * 0.03;
+      g.save();
+      g.translate(b.x + driftX * 0.9, 710);
+      g.rotate(b.lean + sway);
+      g.fillStyle = P.near;
+      g.fillRect(-b.w * 0.5, -b.h, b.w, b.h + 40);
+      // Bamboo nodes strictly along visible stalk above ground
+      g.fillStyle = P.rim;
+      for (let ny = -68; ny > -b.h + 24; ny -= 76) {
+        g.fillRect(-b.w * 0.60, ny, b.w * 1.20, 2.2);
+      }
+      // Proper isolated feathery leaf silhouettes (separate beginPath per leaf!)
+      g.fillStyle = P.near;
+      g.beginPath(); g.ellipse(20, -b.h + 26, 32, 7.5, -0.35, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.ellipse(-19, -b.h + 62, 29, 6.5, 0.35, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.ellipse(21, -b.h + 104, 27, 6.5, -0.22, 0, Math.PI * 2); g.fill();
+      g.beginPath(); g.ellipse(-16, -b.h + 148, 24, 6, 0.28, 0, Math.PI * 2); g.fill();
+      g.restore();
+    }
+
+    // Framing foreground left & right banks (leaves wide x = 560..1240 moonlit river centerpiece!)
+    const leftBankPts = [
+      [-140, 690], [60, 682], [220, 692], [360, 716], [470, 760], [560, 836], [625, 960],
+    ];
+    drawPaperRidge(g, leftBankPts, P.near, P.rim, 0.36);
+
+    const rightHillPts = [
+      [1185, 980], [1255, 835], [1345, 735], [1455, 666], [1615, 646], [1880, 650], [2080, 670],
+    ];
+    drawPaperRidge(g, rightHillPts, P.near, P.rim, 0.38);
+
+    // Iconic Old Banyan Tree rooted cleanly on the flat right hill crown
+    const shelterGlow = sceneId === 'shelter' ? smooth(u * 0.6 + 0.35)
+      : sceneId === 'goodnight' ? 0.38
+      : sceneId === 'idea' ? 0.25
+      : 0;
+    drawBanyanTree(g, 1625 + driftX * 0.9, 668, 1.02, mixColor(P.near, '#0d1528', 0.35), P.rim, t, shelterGlow);
+
+    // Hanging golden lantern near the left banyan branch
+    const lanternLit = sceneId === 'idea' ? smooth(u * 0.9) * 1.15 + 0.35
+      : sceneId === 'fireflies' || sceneId === 'rescue' || sceneId === 'shelter' ? 1.1
+      : sceneId === 'lanterns' || sceneId === 'goodnight' ? 0.92
+      : 0.45;
+    drawHangingLantern(g, 1418 + driftX * 0.9, 495, t, lanternLit * mf);
+
+    // --- SCENE-SPECIFIC CHARACTERS & STORY BEATS ---
+    if (sceneId === 'village') {
+      drawSparrow(g, 1475 + driftX * 0.9, 360, 0.92, -1, 0, false, t, 0.28);
+      for (let i = 0; i < 12; i++) {
+        const f = FIREFLIES[i];
+        const fx = 580 + f.seed * 880 + Math.sin(t * f.sp + f.ph) * 42;
+        const fy = 450 + f.offY * 1.7 + Math.cos(t * f.sp * 0.8 + f.ph) * 24;
+        drawGlow(g, fx, fy, 18 + f.r * 2.5, 'rgba(255,220,120,0.85)', 0.45 + 0.4 * Math.sin(t * 3 + f.ph));
+      }
+    }
+
+    if (sceneId === 'friends') {
+      drawSparrow(g, 1475 + driftX * 0.9, 362, 0.95, -1, 0, false, t, 0.3);
+      drawRabbit(g, 315 + driftX * 0.8, 706, 1.10, 1, t, false, false);
+      drawTurtle(g, 690 + Math.sin(t * 0.25) * 48, 768 + Math.sin(t * 1.4) * 5, 1.08, 1, t, true);
+      const cx = 435 + Math.sin(t * 1.5) * 28;
+      const cy = 628 + Math.cos(t * 2.1) * 18;
+      drawGlow(g, cx, cy, 48 * mf, 'rgba(255,220,115,0.92)', 0.95);
+      g.fillStyle = '#fff9d6'; g.beginPath(); g.arc(cx, cy, 5.5, 0, Math.PI * 2); g.fill();
+    }
+
+    if (sceneId === 'clouds') {
+      drawSparrow(g, 1475 + driftX * 0.9, 360, 0.94, -1, 0, false, t, 0.15);
+      drawRabbit(g, 315 + driftX * 0.8, 706, 1.08, 1, t, true, false);
+    }
+
+    if (sceneId === 'rising') {
+      drawSparrow(g, 1475 + driftX * 0.9, 360, 0.94, -1, 0, false, t, 0.18);
+      drawRabbit(g, 290 + driftX * 0.8, 704, 1.10, 1, t, true, false);
+      drawSquirrel(g, 185 + driftX * 0.8, 692, 0.94, 1, t, true);
+      drawSquirrel(g, 222 + driftX * 0.8, 696, 0.85, 1, t, true);
+      drawTurtle(g, lerp(930, 620, smooth(u)), waterY + 54 + Math.sin(t * 2.5) * 7, 1.08, -1, t, true);
+    }
+
+    if (sceneId === 'idea') {
+      const fx = lerp(1465, 1320, smooth(u * 0.85));
+      const fy = lerp(360, 485, smooth(u * 0.85)) + Math.sin(t * 4) * 8;
+      drawSparrow(g, fx, fy, 1.02, -1, t * 14, u < 0.88, t, 0.85);
+      const cx = lerp(450, 1235, smooth(u * 0.9));
+      const cy = lerp(630, 495, smooth(u * 0.9)) + Math.cos(t * 2.8) * 14;
+      drawGlow(g, cx, cy, 72 * mf, 'rgba(255,222,120,0.95)', 1);
+      g.fillStyle = '#fff9d6'; g.beginPath(); g.arc(cx, cy, 7, 0, Math.PI * 2); g.fill();
+      drawRabbit(g, 290, 704, 1.08, 1, t, true, false);
+      drawSquirrel(g, 195, 695, 0.90, 1, t, true);
+    }
+
+    if (sceneId === 'fireflies') {
+      const leadU = smooth(clamp(u * 1.15, 0, 1));
+      const pathPt = p => [lerp(300, 1485, p), lerp(635, 430, p) - Math.sin(p * Math.PI) * 145];
+      g.save();
+      g.strokeStyle = 'rgba(255,220,120,0.22)';
+      g.lineWidth = 42; g.lineCap = 'round';
+      g.beginPath();
+      for (let i = 0; i <= 24; i++) {
+        const [px, py] = pathPt((i / 24) * leadU);
+        if (i === 0) g.moveTo(px, py); else g.lineTo(px, py);
+      }
+      g.stroke();
+      g.restore();
+
+      for (const f of FIREFLIES) {
+        const p = clamp(leadU * 1.1 - f.u * 0.85, 0, 1);
+        if (p <= 0.01) continue;
+        const [bx, by] = pathPt(p);
+        const fx = bx + Math.sin(t * f.sp * 1.8 + f.ph) * 30 + f.offX * 0.28;
+        const fy = by + Math.cos(t * f.sp * 1.6 + f.ph) * 24 + f.offY * 0.24;
+        const tw = 0.55 + 0.45 * Math.sin(t * 4 + f.ph);
+        drawGlow(g, fx, fy, 18 + f.r * 5, 'rgba(255,214,108,0.92)', tw);
+        g.fillStyle = '#fff9d6'; g.beginPath(); g.arc(fx, fy, f.r * 0.72, 0, Math.PI * 2); g.fill();
+      }
+      const [sx, sy] = pathPt(Math.min(0.98, leadU));
+      drawSparrow(g, sx, sy, 1.05, 1, t * 15, true, t, 0.92);
+      drawRabbit(g, 290, 704, 1.08, 1, t, false, false);
+      drawSquirrel(g, 195, 695, 0.90, 1, t, false);
+      drawTurtle(g, 620, waterY + 56, 1.06, -1, t, true);
+    }
+
+    if (sceneId === 'rescue') {
+      const prog = smooth(u * 0.92);
+      const tx = lerp(630, 1175, prog);
+      const ty = waterY + 54 + Math.sin(t * 2.1) * 6;
+      for (let i = 0; i < 40; i++) {
+        const f = FIREFLIES[i];
+        const p = i / 40;
+        const fx = lerp(330, 1480, p) + Math.sin(t * f.sp + f.ph) * 20;
+        const fy = lerp(585, 420, p) - Math.sin(p * Math.PI) * 110 + Math.cos(t * f.sp * 0.9 + f.ph) * 16;
+        drawGlow(g, fx, fy, 26 + f.r * 3.5, 'rgba(255,214,110,0.88)', 0.55 + 0.4 * Math.sin(t * 3.4 + f.ph));
+        g.fillStyle = '#fff9d6'; g.beginPath(); g.arc(fx, fy, f.r * 0.65, 0, Math.PI * 2); g.fill();
+      }
+      drawGlow(g, tx, ty - 20, 210, 'rgba(255,212,118,0.36)', 1);
+      drawTurtle(g, tx, ty, 1.44, 1, t, true);
+      drawRabbit(g, tx + 10, ty - 45, 0.95, 1, t, false, false);
+      drawSquirrel(g, tx - 26, ty - 43, 0.78, 1, t, false);
+      drawSquirrel(g, tx - 46, ty - 39, 0.72, 1, t, false);
+      drawSparrow(g, tx + 115, ty - 165 + Math.sin(t * 3.5) * 12, 1.04, 1, t * 14, true, t, 0.95);
+    }
+
+    if (sceneId === 'shelter') {
+      // Grounded snugly on the flat right hill crown beside the banyan trunk!
+      drawRabbit(g, 1525, 654, 1.05, -1, t, false, false);
+      drawSquirrel(g, 1455, 666, 0.86, 1, t, false);
+      drawSquirrel(g, 1482, 662, 0.78, 1, t, false);
+      drawSparrow(g, 1575, 646, 0.92, -1, 0, false, t, 0.70);
+      drawTurtle(g, 1175, 768 + Math.sin(t * 1.1) * 3, 1.12, 1, t, false);
+      for (let i = 0; i < 22; i++) {
+        const f = FIREFLIES[i];
+        const fx = 1400 + (f.seed - 0.5) * 340 + Math.sin(t * f.sp + f.ph) * 24;
+        const fy = 520 + f.offY * 1.4 + Math.cos(t * f.sp + f.ph) * 18;
+        drawGlow(g, fx, fy, 26, 'rgba(255,214,116,0.9)', 0.55 + 0.35 * Math.sin(t * 2.5 + f.ph));
+      }
+    }
+
+    if (sceneId === 'lanterns') {
+      drawRabbit(g, 1515, 654, 1.02, -1, t, false, false);
+      drawSquirrel(g, 1465, 664, 0.80, 1, t, false);
+      drawTurtle(g, 1130, 772 + Math.sin(t * 1.3) * 4, 1.08, -1, t, true);
+      drawSparrow(g, 1475, 362, 0.96, -1, 0, false, t, 0.45);
+    }
+
+    if (sceneId === 'goodnight') {
+      drawRabbit(g, 1515, 654, 1.02, -1, t, false, true);
+      drawSquirrel(g, 1465, 664, 0.82, 1, t, false);
+      drawTurtle(g, 1130, 776, 1.08, -1, t, false);
+      drawSparrow(g, 1475, 366, 0.96, -1, 0, false, t, 0.35, true);
+      for (let i = 0; i < 18; i++) {
+        const f = FIREFLIES[i];
+        const fx = 240 + f.seed * 1450 + Math.sin(t * 0.4 + f.ph) * 28;
+        const fy = 360 + f.offY * 2.1 - ((t * 6 + i * 25) % 160);
+        drawGlow(g, fx, fy, 20, 'rgba(255,222,135,0.75)', 0.45 + 0.35 * Math.sin(t * 1.8 + f.ph));
+      }
+    }
+
+    // Slanted rain streaks
+    if (P.rain > 0.02) {
+      g.strokeStyle = `rgba(210,228,255,${P.rain * 0.34})`;
+      g.lineWidth = 1.6;
+      const nDrops = Math.floor(RAINDROPS.length * P.rain);
+      g.beginPath();
+      for (let i = 0; i < nDrops; i++) {
+        const r = RAINDROPS[i];
+        const ry = (r.y + t * r.sp) % (H + 80) - 40;
+        const rx = ((r.x - t * r.sp * 0.16) % (W + 240) + (W + 240)) % (W + 240) - 120;
+        g.moveTo(rx, ry);
+        g.lineTo(rx - r.len * 0.22, ry + r.len);
+      }
+      g.stroke();
+    }
+
+    // Deepest foreground dark paper band (subtitle safe zone!)
+    const fgPts = [
+      [-140, 916], [120, 906], [420, 922], [740, 918], [1080, 926], [1420, 912], [1740, 906], [2080, 918],
+    ];
+    drawPaperRidge(g, fgPts, P.front, 'rgba(255,204,132,0.10)', 0.42);
+
+    // Subtle foreground swaying reeds
+    g.strokeStyle = P.front;
+    g.lineWidth = 3.5;
+    g.lineCap = 'round';
+    for (const rd of REEDS_FRONT) {
+      const sway = Math.sin(t * 1.05 + rd.ph) * 0.08;
+      g.beginPath();
+      g.moveTo(rd.x, 960);
+      g.quadraticCurveTo(
+        rd.x + Math.sin(rd.lean + sway) * rd.h * 0.6,
+        960 - rd.h * 0.55,
+        rd.x + Math.sin(rd.lean + sway) * rd.h,
+        960 - rd.h
+      );
+      g.stroke();
+    }
+  }
+
+  function applyPostPolish(g, t) {
+    g.drawImage(overlayCanvas, 0, 0);
+    if (t < 1.2) {
+      g.fillStyle = `rgba(4,6,14,${1 - smooth(t / 1.2)})`;
+      g.fillRect(0, 0, W, H);
+    } else if (window.DUR && t > window.DUR - 2.4) {
+      g.fillStyle = `rgba(4,6,14,${smooth((t - (window.DUR - 2.4)) / 2.4)})`;
+      g.fillRect(0, 0, W, H);
+    }
+  }
+
+  let TIMELINE = null;
+
+  function findChapter(t) {
+    const chs = TIMELINE.chapters;
+    for (let i = 0; i < chs.length; i++) {
+      if (t >= chs[i].start_s && t < chs[i].end_s) return i;
+    }
+    return chs.length - 1;
+  }
+
+  window.render = function(tRaw) {
+    if (!TIMELINE) return;
+    const t = clamp(tRaw, 0, window.DUR);
+    const chs = TIMELINE.chapters;
+    const idx = findChapter(t);
+    const ch = chs[idx];
+    const u = clamp((t - ch.start_s) / Math.max(0.001, ch.end_s - ch.start_s), 0, 1);
+
+    const fadeWin = 1.1;
+    const distFromStart = t - ch.start_s;
+    if (idx > 0 && distFromStart < fadeWin) {
+      const prev = chs[idx - 1];
+      const alpha = smooth(distFromStart / fadeWin);
+      drawScene(ctxA, prev.scene, t, 1.0);
+      drawScene(ctxB, ch.scene, t, u);
+      ctx.drawImage(bufA, 0, 0);
+      ctx.save();
+      ctx.globalAlpha = alpha;
+      ctx.drawImage(bufB, 0, 0);
+      ctx.restore();
+    } else {
+      drawScene(ctx, ch.scene, t, u);
+    }
+
+    applyPostPolish(ctx, t);
+  };
+
+  async function init() {
+    const resp = await fetch('./timeline.json');
+    if (!resp.ok) throw new Error('Failed to load timeline.json: ' + resp.status);
+    TIMELINE = await resp.json();
+    window.DUR = TIMELINE.duration;
+    window.render(0);
+    window.READY = true;
+  }
+
+  init().catch(err => {
+    console.error('Film init failed:', err);
+  });
+})();
+</script>
+</body>
+</html>
