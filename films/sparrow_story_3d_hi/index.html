@@ -1,0 +1,403 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>नन्ही गौरैया और चाँदनी नदी — 3D Animated Storybook</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    background: #050814;
+  }
+  canvas {
+    display: block;
+    width: 1920px;
+    height: 1080px;
+  }
+</style>
+</head>
+<body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<script>
+(() => {
+  'use strict';
+
+  const W = 1920;
+  const H = 1080;
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d', { alpha: false });
+
+  // Offscreen dissolve buffers (100% deterministic overwrite each frame)
+  const bufA = document.createElement('canvas'); bufA.width = W; bufA.height = H;
+  const ctxA = bufA.getContext('2d');
+  const bufB = document.createElement('canvas'); bufB.width = W; bufB.height = H;
+  const ctxB = bufB.getContext('2d');
+
+  // Seeded deterministic PRNG
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // Pre-baked cinematic vignette + quiet bottom band for HarfBuzz Devanagari subtitles
+  const overlayCanvas = document.createElement('canvas');
+  overlayCanvas.width = W; overlayCanvas.height = H;
+  {
+    const ox = overlayCanvas.getContext('2d');
+    const vg = ox.createRadialGradient(W * 0.5, H * 0.45, H * 0.36, W * 0.5, H * 0.5, W * 0.66);
+    vg.addColorStop(0, 'rgba(0,0,0,0)');
+    vg.addColorStop(0.80, 'rgba(3,6,14,0.18)');
+    vg.addColorStop(1, 'rgba(2,4,10,0.58)');
+    ox.fillStyle = vg;
+    ox.fillRect(0, 0, W, H);
+    const subG = ox.createLinearGradient(0, H - 185, 0, H);
+    subG.addColorStop(0, 'rgba(4,7,16,0)');
+    subG.addColorStop(0.50, 'rgba(4,7,16,0.48)');
+    subG.addColorStop(1, 'rgba(4,7,16,0.82)');
+    ox.fillStyle = subG;
+    ox.fillRect(0, H - 185, W, 185);
+  }
+
+  // Deterministic live atmospheric particles
+  const rngF = mulberry32(202612);
+  const FIREFLIES = Array.from({ length: 60 }, () => ({
+    x: rngF() * W,
+    y: 40 + rngF() * (H - 180),
+    r: 1.8 + rngF() * 4.4,
+    ph: rngF() * Math.PI * 2,
+    sp: 0.45 + rngF() * 1.1,
+    vx: (rngF() - 0.5) * 26,
+    vy: -8 - rngF() * 18,
+  }));
+
+  const rngR = mulberry32(778899);
+  const RAINDROPS = Array.from({ length: 190 }, () => ({
+    x: rngR() * (W + 320) - 100,
+    y: rngR() * H,
+    len: 28 + rngR() * 52,
+    sp: 780 + rngR() * 460,
+    a: 0.14 + rngR() * 0.24,
+  }));
+
+  const rngM = mulberry32(445566);
+  const MIST = Array.from({ length: 7 }, (_, i) => ({
+    y: 560 + i * 48 + rngM() * 25,
+    rx: 320 + rngM() * 240,
+    ry: 55 + rngM() * 40,
+    sp: 14 + rngM() * 18,
+    ph: rngM() * W,
+    a: 0.045 + rngM() * 0.035,
+  }));
+
+  const rngL = mulberry32(991122);
+  const LOTUS_PATHS = Array.from({ length: 11 }, (_, i) => ({
+    u0: i / 11,
+    offX: (rngL() - 0.5) * 180,
+    ph: rngL() * Math.PI * 2,
+    sp: 0.022 + rngL() * 0.012,
+    sc: 0.72 + rngL() * 0.44,
+  }));
+
+  // 20 story-synced cinema shots mapped cleanly across the 419.44s timeline
+  const SHOTS = [
+    // Chapter 1 — Moonlit village & Cheeku
+    { t0: 0.0,   t1: 21.5,  img: 's01_a.jpg', z0: 1.00, z1: 1.09, cx0: 0.50, cy0: 0.48, cx1: 0.52, cy1: 0.44, flies: 0.55, rain: 0.00, mist: 0.85, glow: [1278, 495, 220, 0.34] },
+    { t0: 21.5,  t1: 44.3,  img: 's01_b.jpg', z0: 1.02, z1: 1.11, cx0: 0.50, cy0: 0.48, cx1: 0.45, cy1: 0.45, flies: 0.52, rain: 0.00, mist: 0.40, glow: [1222, 330, 210, 0.36] },
+
+    // Chapter 2 — Riverbank friends
+    { t0: 44.3,  t1: 66.0,  img: 's02_a.jpg', z0: 1.02, z1: 1.09, cx0: 0.46, cy0: 0.52, cx1: 0.54, cy1: 0.48, flies: 0.65, rain: 0.00, mist: 0.55, glow: [1025, 420, 150, 0.30] },
+    { t0: 66.0,  t1: 85.2,  img: 's02_b.jpg', z0: 1.10, z1: 1.01, cx0: 0.52, cy0: 0.46, cx1: 0.50, cy1: 0.50, flies: 0.68, rain: 0.00, mist: 0.45, glow: [1040, 245, 230, 0.38] },
+
+    // Chapter 3 — Monsoon clouds & first raindrops
+    { t0: 85.2,  t1: 107.0, img: 's03_a.jpg', z0: 1.02, z1: 1.09, cx0: 0.50, cy0: 0.52, cx1: 0.48, cy1: 0.40, flies: 0.25, rain: 0.14, mist: 0.90, tint: 'rgba(18,26,56,0.20)' },
+    { t0: 107.0, t1: 126.3, img: 's03_b.jpg', z0: 1.01, z1: 1.10, cx0: 0.48, cy0: 0.48, cx1: 0.56, cy1: 0.54, flies: 0.18, rain: 0.50, mist: 0.65, glow: [1110, 385, 200, 0.30], tint: 'rgba(16,24,52,0.16)' },
+
+    // Chapter 4 — Rising floodwater & scared friends
+    { t0: 126.3, t1: 143.5, img: 's04_a.jpg', z0: 1.03, z1: 1.11, cx0: 0.56, cy0: 0.54, cx1: 0.42, cy1: 0.58, flies: 0.08, rain: 0.85, mist: 0.95, tint: 'rgba(12,20,44,0.22)' },
+    { t0: 143.5, t1: 163.1, img: 's04_b.jpg', z0: 1.02, z1: 1.11, cx0: 0.52, cy0: 0.48, cx1: 0.58, cy1: 0.44, flies: 0.05, rain: 0.90, mist: 0.80, tint: 'rgba(12,18,40,0.22)' },
+
+    // Chapter 5 — Cheeku's bright idea & dynamic wing takeoff
+    { t0: 163.1, t1: 184.5, img: 's05_a.jpg', z0: 1.02, z1: 1.11, cx0: 0.52, cy0: 0.46, cx1: 0.48, cy1: 0.44, flies: 0.32, rain: 0.62, mist: 0.55, glow: [600, 370, 260, 0.42] },
+    { t0: 184.5, t1: 204.1, img: 's05_b.jpg', z0: 1.02, z1: 1.12, cx0: 0.56, cy0: 0.48, cx1: 0.44, cy1: 0.42, flies: 0.58, rain: 0.50, mist: 0.50, glow: [540, 355, 250, 0.44] },
+
+    // Chapter 6 — Chamki summons swarm & golden firefly bridge
+    { t0: 204.1, t1: 224.0, img: 's06_a.jpg', z0: 1.01, z1: 1.12, cx0: 0.50, cy0: 0.48, cx1: 0.52, cy1: 0.44, flies: 1.00, rain: 0.25, mist: 0.45, glow: [1010, 565, 280, 0.40] },
+    { t0: 224.0, t1: 245.2, img: 's06_b.jpg', z0: 1.08, z1: 1.06, cx0: 0.38, cy0: 0.54, cx1: 0.62, cy1: 0.44, flies: 0.95, rain: 0.34, mist: 0.65, glow: [960, 390, 320, 0.28] },
+
+    // Chapter 7 — Wise turtle rescue arrival & stormy river crossing
+    { t0: 245.2, t1: 265.0, img: 's04_a.jpg', z0: 1.16, z1: 1.24, cx0: 0.58, cy0: 0.56, cx1: 0.66, cy1: 0.54, flies: 0.62, rain: 0.48, mist: 0.60, tint: 'rgba(255,192,88,0.08)', glow: [1180, 460, 280, 0.36] },
+    { t0: 265.0, t1: 288.3, img: 's07_b.jpg', z0: 1.02, z1: 1.10, cx0: 0.42, cy0: 0.50, cx1: 0.58, cy1: 0.46, flies: 0.85, rain: 0.36, mist: 0.60, glow: [950, 355, 270, 0.34] },
+
+    // Chapter 8 — Safe warm shelter beneath the banyan roots
+    { t0: 288.3, t1: 310.0, img: 's07_b.jpg', z0: 1.18, z1: 1.26, cx0: 0.72, cy0: 0.46, cx1: 0.78, cy1: 0.52, flies: 0.78, rain: 0.14, mist: 0.45, tint: 'rgba(255,186,86,0.12)', glow: [1480, 560, 300, 0.38] },
+    { t0: 310.0, t1: 328.1, img: 's02_b.jpg', z0: 1.03, z1: 1.09, cx0: 0.44, cy0: 0.52, cx1: 0.54, cy1: 0.48, flies: 0.75, rain: 0.00, mist: 0.35, tint: 'rgba(255,188,92,0.10)', glow: [1040, 245, 260, 0.44] },
+
+    // Chapter 9 — Skies clear & floating paper lotus lanterns (कागज़ के दीये)
+    { t0: 328.1, t1: 349.5, img: 's03_a.jpg', z0: 1.08, z1: 1.01, cx0: 0.50, cy0: 0.42, cx1: 0.50, cy1: 0.50, flies: 0.72, rain: 0.00, mist: 0.45, tint: 'rgba(255,212,130,0.06)' },
+    { t0: 349.5, t1: 369.8, img: 's01_a.jpg', z0: 1.10, z1: 1.01, cx0: 0.48, cy0: 0.54, cx1: 0.50, cy1: 0.48, flies: 0.72, rain: 0.00, mist: 0.55, lotus: 1.00, glow: [1278, 495, 240, 0.36] },
+
+    // Chapter 10 — Goodnight lullaby finale
+    { t0: 369.8, t1: 394.5, img: 's01_b.jpg', z0: 1.08, z1: 1.01, cx0: 0.44, cy0: 0.44, cx1: 0.50, cy1: 0.48, flies: 0.58, rain: 0.00, mist: 0.40, embers: 1.0, tint: 'rgba(10,16,42,0.24)', glow: [1222, 330, 220, 0.32] },
+    { t0: 394.5, t1: 425.0, img: 's01_a.jpg', z0: 1.07, z1: 1.00, cx0: 0.50, cy0: 0.48, cx1: 0.50, cy1: 0.46, flies: 0.52, rain: 0.00, mist: 0.50, lotus: 0.85, embers: 0.85, tint: 'rgba(8,14,36,0.30)', glow: [1278, 495, 200, 0.28] },
+  ];
+
+  const IMAGES = {};
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const smooth = t => { const x = clamp(t, 0, 1); return x * x * (3 - 2 * x); };
+  const flicker = t => 1 + 0.06 * Math.sin(7.3 * t) * Math.sin(3.1 * t);
+
+  function drawGlow(g, x, y, r, rgba, alpha = 1) {
+    if (alpha <= 0.01 || r <= 2) return;
+    g.save();
+    g.globalAlpha = alpha;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, rgba);
+    gr.addColorStop(0.35, rgba.replace(/[\d.]+\)$/, '0.35)'));
+    gr.addColorStop(1, 'rgba(255,210,120,0)');
+    g.fillStyle = gr;
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+  }
+
+  // Animated glowing floating paper lotus lanterns (diyas) drifting along the river channel
+  function drawLotusDiya(g, x, y, sc, t, ph) {
+    const bob = Math.sin(t * 2.1 + ph) * 3.5;
+    g.save();
+    g.translate(x, y + bob);
+    g.scale(sc, sc);
+
+    // Warm shimmer reflection on water
+    const rg = g.createLinearGradient(0, 6, 0, 68);
+    rg.addColorStop(0, 'rgba(255,210,112,0.52)');
+    rg.addColorStop(1, 'rgba(255,175,65,0)');
+    g.fillStyle = rg;
+    g.beginPath();
+    g.ellipse(0, 34, 18 + Math.sin(t * 3 + ph) * 4, 30, 0, 0, Math.PI * 2);
+    g.fill();
+
+    drawGlow(g, 0, -8, 62 * flicker(t + ph), 'rgba(255,212,115,0.68)', 1);
+
+    // Peepal leaf base
+    g.fillStyle = '#1b382e';
+    g.beginPath(); g.ellipse(0, 4, 24, 6.5, 0, 0, Math.PI * 2); g.fill();
+
+    // Warm glowing lotus petals
+    g.fillStyle = '#ffd98f';
+    g.strokeStyle = 'rgba(130,68,20,0.55)';
+    g.lineWidth = 1.2;
+    for (const a of [-0.62, -0.30, 0, 0.30, 0.62]) {
+      g.save();
+      g.rotate(a);
+      g.beginPath();
+      g.moveTo(-6, 2);
+      g.quadraticCurveTo(0, -23, 6, 2);
+      g.closePath();
+      g.fill(); g.stroke();
+      g.restore();
+    }
+    // Candle core
+    g.fillStyle = '#fff9d8';
+    g.beginPath(); g.arc(0, -9, 5.5, 0, Math.PI * 2); g.fill();
+    g.restore();
+  }
+
+  // Render one animated 3D shot into context `g`
+  function drawShot(g, shot, t) {
+    const img = IMAGES[shot.img];
+    const u = smooth((t - shot.t0) / Math.max(0.01, shot.t1 - shot.t0));
+
+    // Smooth Ken Burns camera pan/zoom + subtle organic breathing sway
+    const zoom = lerp(shot.z0, shot.z1, u);
+    const swX = Math.sin(t * 0.25) * 0.004;
+    const swY = Math.cos(t * 0.19) * 0.003;
+    const cx = lerp(shot.cx0, shot.cx1, u) + swX;
+    const cy = lerp(shot.cy0, shot.cy1, u) + swY;
+
+    const dw = W * zoom;
+    const dh = H * zoom;
+    let dx = W * 0.5 - cx * dw;
+    let dy = H * 0.5 - cy * dh;
+    // Clamp so no black borders ever appear
+    dx = clamp(dx, W - dw, 0);
+    dy = clamp(dy, H - dh, 0);
+
+    g.fillStyle = '#050814';
+    g.fillRect(0, 0, W, H);
+    if (img) g.drawImage(img, dx, dy, dw, dh);
+
+    // Optional color mood grading wash (warm shelter / moody storm / lullaby midnight)
+    if (shot.tint) {
+      g.fillStyle = shot.tint;
+      g.fillRect(0, 0, W, H);
+    }
+
+    // Subtle breathing warm lantern/moon light glow aligned with camera transform!
+    if (shot.glow) {
+      const [gx0, gy0, gr, ga] = shot.glow;
+      const sx = dx + (gx0 / W) * dw;
+      const sy = dy + (gy0 / H) * dh;
+      g.save();
+      g.globalCompositeOperation = 'screen';
+      drawGlow(g, sx, sy, gr * zoom * flicker(t), `rgba(255,212,120,${ga})`, 1);
+      g.restore();
+    }
+
+    // Drifting translucent valley mist
+    if (shot.mist > 0.01) {
+      g.save();
+      for (const m of MIST) {
+        const mx = ((m.ph + t * m.sp) % (W + 700)) - 350;
+        const mg = g.createRadialGradient(mx, m.y, 0, mx, m.y, m.rx);
+        mg.addColorStop(0, `rgba(185,210,245,${m.a * shot.mist})`);
+        mg.addColorStop(1, 'rgba(185,210,245,0)');
+        g.fillStyle = mg;
+        g.beginPath();
+        g.ellipse(mx, m.y, m.rx, m.ry, 0, 0, Math.PI * 2);
+        g.fill();
+      }
+      g.restore();
+    }
+
+    // Floating animated paper lotus lanterns along the winding river perspective path!
+    if (shot.lotus && shot.lotus > 0.01) {
+      for (const L of LOTUS_PATHS) {
+        const prog = (L.u0 + t * L.sp) % 1;
+        // Winding perspective path along the center river of s01_a / s03_a
+        const lx = lerp(1030, 860, prog) + Math.sin(prog * 5.2) * 85 + L.offX * (0.28 + prog * 0.72);
+        const ly = lerp(685, 920, prog);
+        const perspSc = L.sc * lerp(0.32, 0.92, prog) * shot.lotus;
+        drawLotusDiya(g, lx, ly, perspSc, t, L.ph);
+      }
+    }
+
+    // Live animated golden fireflies (bokeh depth layers!)
+    if (shot.flies > 0.01) {
+      g.save();
+      g.globalCompositeOperation = 'screen';
+      const n = Math.floor(FIREFLIES.length * shot.flies);
+      for (let i = 0; i < n; i++) {
+        const f = FIREFLIES[i];
+        const fx = ((f.x + t * f.vx + Math.sin(t * f.sp + f.ph) * 28) % W + W) % W;
+        const fy = ((f.y + t * f.vy * 0.35 + Math.cos(t * f.sp * 0.8 + f.ph) * 22) % (H - 140) + (H - 140)) % (H - 140);
+        const tw = (0.35 + 0.65 * Math.pow(Math.max(0, Math.sin(t * 2.2 * f.sp + f.ph)), 1.5)) * shot.flies;
+        drawGlow(g, fx, fy, f.r * 7.2, 'rgba(255,214,112,0.85)', tw * 0.75);
+        g.fillStyle = `rgba(255,248,205,${tw})`;
+        g.beginPath(); g.arc(fx, fy, f.r * 0.55, 0, Math.PI * 2); g.fill();
+      }
+      g.restore();
+    }
+
+    // Slow upward-drifting golden dream embers during goodnight finale
+    if (shot.embers && shot.embers > 0.01) {
+      g.save();
+      g.globalCompositeOperation = 'screen';
+      for (let i = 0; i < 24; i++) {
+        const f = FIREFLIES[i];
+        const fx = ((f.x + Math.sin(t * 0.4 + f.ph) * 40) % W + W) % W;
+        const fy = ((f.y - t * (16 + i % 7)) % H + H) % H;
+        const a = (0.28 + 0.32 * Math.sin(t * 1.4 + f.ph)) * shot.embers;
+        drawGlow(g, fx, fy, 18 + f.r * 3, 'rgba(255,222,145,0.72)', a);
+      }
+      g.restore();
+    }
+
+    // Live animated diagonal monsoon rain streaks
+    if (shot.rain > 0.01) {
+      g.save();
+      g.strokeStyle = `rgba(215,232,255,${shot.rain * 0.32})`;
+      g.lineWidth = 1.6;
+      const nDrops = Math.floor(RAINDROPS.length * shot.rain);
+      g.beginPath();
+      for (let i = 0; i < nDrops; i++) {
+        const r = RAINDROPS[i];
+        const ry = ((r.y + t * r.sp) % (H + 90)) - 45;
+        const rx = ((r.x - t * r.sp * 0.18) % (W + 280) + (W + 280)) % (W + 280) - 140;
+        g.moveTo(rx, ry);
+        g.lineTo(rx - r.len * 0.22, ry + r.len);
+      }
+      g.stroke();
+      g.restore();
+    }
+  }
+
+  function findShot(t) {
+    for (let i = 0; i < SHOTS.length; i++) {
+      if (t >= SHOTS[i].t0 && t < SHOTS[i].t1) return i;
+    }
+    return SHOTS.length - 1;
+  }
+
+  window.render = function(tRaw) {
+    const dur = window.DUR || 419.44;
+    const t = clamp(tRaw, 0, dur);
+    const idx = findShot(t);
+    const sh = SHOTS[idx];
+    const fadeWin = 1.5; // silky cinema cross-dissolve between shots
+
+    if (idx > 0 && t - sh.t0 < fadeWin) {
+      const prev = SHOTS[idx - 1];
+      const a = smooth((t - sh.t0) / fadeWin);
+      drawShot(ctxA, prev, t);
+      drawShot(ctxB, sh, t);
+      ctx.drawImage(bufA, 0, 0);
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.drawImage(bufB, 0, 0);
+      ctx.restore();
+    } else {
+      drawShot(ctx, sh, t);
+    }
+
+    // Vignette + soft bottom subtitle contrast band
+    ctx.drawImage(overlayCanvas, 0, 0);
+
+    // Gentle fade-in from dark & lullaby fade-out to black at the end
+    if (t < 1.3) {
+      ctx.fillStyle = `rgba(4,6,14,${1 - smooth(t / 1.3)})`;
+      ctx.fillRect(0, 0, W, H);
+    } else if (t > dur - 2.6) {
+      ctx.fillStyle = `rgba(4,6,14,${smooth((t - (dur - 2.6)) / 2.6)})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+  };
+
+  function loadImg(name) {
+    return new Promise((res, rej) => {
+      const im = new Image();
+      im.onload = () => res([name, im]);
+      im.onerror = () => rej(new Error('Failed to load ' + name));
+      im.src = './' + name;
+    });
+  }
+
+  async function init() {
+    const resp = await fetch('./timeline.json');
+    if (!resp.ok) throw new Error('timeline.json HTTP ' + resp.status);
+    const tl = await resp.json();
+    window.DUR = tl.duration;
+
+    const uniqueNames = [...new Set(SHOTS.map(s => s.img))];
+    const loaded = await Promise.all(uniqueNames.map(loadImg));
+    for (const [n, im] of loaded) IMAGES[n] = im;
+
+    window.render(0);
+    window.READY = true;
+  }
+
+  init().catch(e => console.error('3D Storybook init error:', e));
+})();
+</script>
+</body>
+</html>
