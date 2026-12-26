@@ -28,3 +28,5 @@ Source code lives on the [`main`](https://github.com/sajalali6547-collab/ETC-NEW
 | File | Language / Audio | Format | Duration | Size |
 | :--- | :--- | :--- | :--- | :--- |
 | [brahmaputra_5traps_as_16x9.mp4](https://github.com/sajalali6547-collab/ETC-NEW/raw/demo-videos/brahmaputra_5traps_as_16x9.mp4) | Assamese (`indic-tiny-tts-assamese`, ducked BGM, `-14.00 LUFS`) | `1920×1080` (30 fps) | `5:20` | `12.4 MB` |
+
+- **`sparrow_story_hi_16x9.mp4`** (81 MB, 6:59, 1920x1080 24fps, -14.02 LUFS) — Hindi paper-lantern bedtime story (*"नन्ही गौरैया और चाँदनी नदी"*, Piper `hi_IN-priyamvada-medium`, 10 chapters, HarfBuzz `Noto Sans Devanagari` subtitles). [Direct Download](https://github.com/sajalali6547-collab/ETC-NEW/raw/demo-videos/sparrow_story_hi_16x9.mp4)
