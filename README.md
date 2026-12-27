@@ -37,3 +37,9 @@ Source code lives on the [`main`](https://github.com/sajalali6547-collab/ETC-NEW
 - **`aadhi_raat_ka_station_9x16_1080p.mp4`** (57 MB, 3:53, 1080x1920 24fps) — Vertical Shorts/Reels export with mobile-safe subtitles. [Direct Download](https://github.com/sajalali6547-collab/ETC-NEW/raw/demo-videos/aadhi_raat_ka_station_9x16_1080p.mp4)
 
 - **`aadhi_raat_viral_reel_9x16.mp4`** (25 MB, 0:45, 1080x1920 24fps, -14 LUFS) — Viral Instagram Reel cut from *"आधी रात का स्टेशन"* with top hook banner, smart horizontal 9:16 pans, clean single-ellipsis HarfBuzz Hindi subtitles, and Follow CTA. [Direct Download](https://github.com/sajalali6547-collab/ETC-NEW/raw/demo-videos/aadhi_raat_viral_reel_9x16.mp4)
+
+## Sculta + Blender 3D Animated Railway Lantern Demo (v0.8.0-blender-lantern-3d)
+
+| File | Audio | Format | Duration | Size |
+| :--- | :--- | :--- | :--- | :--- |
+| [blender_lantern_3d_demo.mp4](https://github.com/sajalali6547-collab/ETC-NEW/raw/demo-videos/blender_lantern_3d_demo.mp4) | Synthesized eerie midnight SFX (wind, rain, pendulum hook creaks, drone, `-13.4 LUFS`) | `1280×720` (24 fps, H.264/AAC) | `6.0s` | `1.8 MB` |
