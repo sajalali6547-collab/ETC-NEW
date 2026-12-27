@@ -1,0 +1,71 @@
+# Vintage Railway Oil Lantern ("Aadhi Raat Ka Station" hero prop)
+# Multi-part watertight assembly, Z-up, units in meters (scaled cleanly for Blender)
+
+def ring_pts(n, r, z=0) = [(r * cos(2 * pi * i / n), r * sin(2 * pi * i / n), z) for i in range(n)]
+
+# Weighted brass oil tank base (revolved stepped profile)
+base_tank = revolve([
+  (0.0, 0.0), (0.145, 0.0), (0.150, 0.015), (0.138, 0.025),
+  (0.128, 0.068), (0.112, 0.095), (0.098, 0.110), (0.098, 0.125),
+  (0.088, 0.130), (0.0, 0.130)
+], segs=40)
+  | mat("aged_brass", color=(0.76, 0.58, 0.24), metallic=0.92, roughness=0.28)
+
+# Side oil filler cap on the tank
+filler_cap = cyl(0.022, 0.030, segs=16)
+  | rot(0, 52, 0) | move(0.112, 0, 0.075)
+  | mat("aged_brass", color=(0.76, 0.58, 0.24), metallic=0.92, roughness=0.28)
+
+# Burner collar & lower brass rim ring
+burner_rim = pipe(0.104, 0.080, 0.026, segs=36) | align_z0(0.122)
+  | mat("aged_brass", color=(0.72, 0.54, 0.22), metallic=0.92, roughness=0.30)
+
+# Upper brass cage collar ring
+upper_rim = pipe(0.108, 0.082, 0.024, segs=36) | align_z0(0.320)
+  | mat("aged_brass", color=(0.72, 0.54, 0.22), metallic=0.92, roughness=0.30)
+
+# Middle protective brass wire ring
+mid_ring = torus(0.108, 0.007, segs=36, rings=12) | move(0, 0, 0.228)
+  | mat("dark_brass", color=(0.56, 0.42, 0.18), metallic=0.90, roughness=0.34)
+
+# 4 protective vertical brass guard rods surrounding the globe
+_rod = cyl(0.0085, 0.215, segs=12)
+guard_rods = _rod | move(0.108, 0, 0.228)
+guard_rods = guard_rods | radial(4, axis="z")
+guard_rods = guard_rods | mat("dark_brass", color=(0.56, 0.42, 0.18), metallic=0.90, roughness=0.34)
+
+# Curved glass oil globe (bulged vintage hurricane shape)
+glass_globe = revolve([
+  (0.0, 0.132), (0.078, 0.132), (0.095, 0.175), (0.100, 0.228),
+  (0.094, 0.282), (0.076, 0.322), (0.0, 0.322)
+], segs=36)
+  | mat("emerald_glass", color=(0.24, 0.96, 0.62, 0.42), metallic=0.05, roughness=0.08, transmission=0.88, ior=1.49)
+
+# Glowing emerald flame teardrop core inside globe
+flame_core = revolve([
+  (0.0, 0.165), (0.022, 0.180), (0.030, 0.210), (0.020, 0.245),
+  (0.008, 0.275), (0.0, 0.292)
+], segs=24)
+  | mat("ghost_flame", color=(0.35, 1.0, 0.72), metallic=0.0, roughness=0.2, emissive=(0.25, 1.0, 0.65))
+
+# Stepped chimney hood & rain cap dome
+chimney_hood = revolve([
+  (0.0, 0.340), (0.118, 0.340), (0.132, 0.354), (0.118, 0.362),
+  (0.092, 0.376), (0.072, 0.415), (0.078, 0.432), (0.062, 0.448),
+  (0.056, 0.468), (0.070, 0.484), (0.044, 0.502), (0.018, 0.515), (0.0, 0.518)
+], segs=40)
+  | mat("aged_brass", color=(0.74, 0.56, 0.23), metallic=0.92, roughness=0.28)
+
+# Bail handle hinge lugs (left & right)
+lug_l = box(0.026, 0.024, 0.042) | move(-0.112, 0, 0.355)
+  | mat("dark_brass", color=(0.56, 0.42, 0.18), metallic=0.90, roughness=0.34)
+lug_r = box(0.026, 0.024, 0.042) | move(0.112, 0, 0.355)
+  | mat("dark_brass", color=(0.56, 0.42, 0.18), metallic=0.90, roughness=0.34)
+
+# Curved overhead carry bail handle
+bail_handle = arc_tube(center=(0, 0, 0.360), rx=0.118, rz=0.195, start=-8, end=188, r=0.0085, segs=28)
+  | mat("dark_brass", color=(0.56, 0.42, 0.18), metallic=0.90, roughness=0.34)
+
+# Top hanging suspension ring
+top_ring = torus(0.032, 0.007, segs=24, rings=10) | rot(90, 0, 0) | move(0, 0, 0.546)
+  | mat("dark_brass", color=(0.56, 0.42, 0.18), metallic=0.90, roughness=0.34)
