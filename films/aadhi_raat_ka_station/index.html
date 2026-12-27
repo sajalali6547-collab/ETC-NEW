@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width,initial-scale=1" />
+<title>आधी रात का स्टेशन — 3D Horror Animated Film</title>
+<style>
+  html, body {
+    margin: 0;
+    padding: 0;
+    width: 1920px;
+    height: 1080px;
+    overflow: hidden;
+    background: #04070d;
+  }
+  canvas {
+    display: block;
+    width: 1920px;
+    height: 1080px;
+  }
+</style>
+</head>
+<body>
+<canvas id="c" width="1920" height="1080"></canvas>
+<script>
+(() => {
+  'use strict';
+
+  const W = 1920;
+  const H = 1080;
+  const canvas = document.getElementById('c');
+  const ctx = canvas.getContext('2d', { alpha: false });
+
+  const bufA = document.createElement('canvas'); bufA.width = W; bufA.height = H;
+  const ctxA = bufA.getContext('2d');
+  const bufB = document.createElement('canvas'); bufB.width = W; bufB.height = H;
+  const ctxB = bufB.getContext('2d');
+
+  function mulberry32(seed) {
+    let a = seed >>> 0;
+    return () => {
+      a |= 0; a = (a + 0x6D2B79F5) | 0;
+      let t = Math.imul(a ^ (a >>> 15), 1 | a);
+      t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+      return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+    };
+  }
+
+  // Pre-baked cinematic dark horror vignette + bottom safe contrast band for Hindi subtitles
+  const overlayCanvas = document.createElement('canvas');
+  overlayCanvas.width = W; overlayCanvas.height = H;
+  {
+    const ox = overlayCanvas.getContext('2d');
+    const vg = ox.createRadialGradient(W * 0.5, H * 0.45, H * 0.34, W * 0.5, H * 0.5, W * 0.65);
+    vg.addColorStop(0, 'rgba(0,0,0,0)');
+    vg.addColorStop(0.76, 'rgba(2,5,10,0.22)');
+    vg.addColorStop(1, 'rgba(1,3,7,0.68)');
+    ox.fillStyle = vg;
+    ox.fillRect(0, 0, W, H);
+    const subG = ox.createLinearGradient(0, H - 190, 0, H);
+    subG.addColorStop(0, 'rgba(2,5,10,0)');
+    subG.addColorStop(0.50, 'rgba(2,5,10,0.54)');
+    subG.addColorStop(1, 'rgba(2,5,10,0.86)');
+    ox.fillStyle = subG;
+    ox.fillRect(0, H - 190, W, 190);
+  }
+
+  // Deterministic rain, fog wisps, sparks, dawn dust motes
+  const rngR = mulberry32(66613);
+  const RAINDROPS = Array.from({ length: 220 }, () => ({
+    x: rngR() * (W + 340) - 120,
+    y: rngR() * H,
+    len: 30 + rngR() * 58,
+    sp: 820 + rngR() * 520,
+  }));
+
+  const rngF = mulberry32(99113);
+  const FOG = Array.from({ length: 9 }, (_, i) => ({
+    y: 560 + i * 52 + rngF() * 24,
+    rx: 380 + rngF() * 320,
+    ry: 70 + rngF() * 50,
+    sp: 18 + rngF() * 26,
+    ph: rngF() * W,
+    a: 0.055 + rngF() * 0.045,
+  }));
+
+  const rngS = mulberry32(31337);
+  const SPARKS = Array.from({ length: 42 }, () => ({
+    x: rngS() * W,
+    y: rngS() * H,
+    r: 1.8 + rngS() * 3.8,
+    ph: rngS() * Math.PI * 2,
+    sp: 1.1 + rngS() * 2.2,
+  }));
+
+  // Per-scene cinematic direction synced directly to timeline.json scene IDs!
+  const SCENE_CFG = {
+    '01': { img: 's01.jpg', z0: 1.00, z1: 1.11, cx0: 0.50, cy0: 0.48, cx1: 0.48, cy1: 0.46, rain: 0.55, fog: 0.90, amber: [1240, 315, 220, 0.34] },
+    '02': { img: 's02.jpg', z0: 1.02, z1: 1.10, cx0: 0.54, cy0: 0.50, cx1: 0.48, cy1: 0.48, rain: 0.60, fog: 0.78, amber: [1240, 315, 200, 0.30] },
+    '03': { img: 's03.jpg', z0: 1.01, z1: 1.12, cx0: 0.50, cy0: 0.54, cx1: 0.50, cy1: 0.34, rain: 0.55, fog: 0.70, amber: [1240, 315, 200, 0.30], tick: 1 },
+    '04': { img: 's02.jpg', z0: 1.14, z1: 1.24, cx0: 0.64, cy0: 0.52, cx1: 0.76, cy1: 0.50, rain: 0.55, fog: 0.72, tint: 'rgba(10,18,34,0.16)' },
+    '05': { img: 's01.jpg', z0: 1.06, z1: 1.22, cx0: 0.42, cy0: 0.54, cx1: 0.36, cy1: 0.50, rain: 0.65, fog: 1.00, shake: 1.8, tint: 'rgba(6,16,30,0.22)' },
+    '06': { img: 's06.jpg', z0: 1.01, z1: 1.13, cx0: 0.52, cy0: 0.48, cx1: 0.48, cy1: 0.44, rain: 0.60, fog: 0.95, green: [842, 650, 290, 0.42] },
+    '07': { img: 's07.jpg', z0: 1.02, z1: 1.11, cx0: 0.48, cy0: 0.48, cx1: 0.54, cy1: 0.46, rain: 0.65, fog: 0.85, green: [1210, 560, 310, 0.44] },
+    '08': { img: 's08.jpg', z0: 1.02, z1: 1.12, cx0: 0.46, cy0: 0.48, cx1: 0.60, cy1: 0.58, rain: 0.55, fog: 0.62, amber: [1260, 740, 280, 0.28] },
+    '09': { img: 's06.jpg', z0: 1.08, z1: 1.20, cx0: 0.50, cy0: 0.44, cx1: 0.48, cy1: 0.38, rain: 0.85, fog: 1.00, green: [842, 650, 360, 0.52], lightning: 1, shake: 3.2 },
+    '10': { img: 's10.jpg', z0: 1.01, z1: 1.12, cx0: 0.52, cy0: 0.48, cx1: 0.46, cy1: 0.46, rain: 0.72, fog: 1.05, green: [780, 445, 360, 0.48], shake: 1.5 },
+    '11': { img: 's11.jpg', z0: 1.02, z1: 1.12, cx0: 0.48, cy0: 0.48, cx1: 0.60, cy1: 0.50, rain: 0.75, fog: 0.85, green: [520, 420, 260, 0.36] },
+    '12': { img: 's12.jpg', z0: 1.02, z1: 1.14, cx0: 0.52, cy0: 0.48, cx1: 0.62, cy1: 0.54, rain: 0.70, fog: 0.96, green: [1085, 580, 320, 0.46] },
+    '13': { img: 's07.jpg', z0: 1.18, z1: 1.30, cx0: 0.34, cy0: 0.44, cx1: 0.38, cy1: 0.42, rain: 0.78, fog: 0.92, green: [720, 490, 380, 0.48], tint: 'rgba(8,36,28,0.22)' },
+    '14': { img: 's14.jpg', z0: 1.02, z1: 1.10, cx0: 0.48, cy0: 0.48, cx1: 0.54, cy1: 0.46, rain: 0.95, fog: 0.92, green: [435, 485, 330, 0.56], sparks: 0.75, shake: 4.5, lightning: 0.8 },
+    '15': { img: 's15.jpg', z0: 1.03, z1: 1.14, cx0: 0.50, cy0: 0.48, cx1: 0.50, cy1: 0.50, rain: 1.00, fog: 1.05, amber: [1135, 195, 290, 0.46], sparks: 1.00, chaseBob: 1, shake: 5.5 },
+    '16': { img: 's16.jpg', z0: 1.02, z1: 1.12, cx0: 0.50, cy0: 0.50, cx1: 0.52, cy1: 0.42, rain: 0.95, fog: 0.92, green: [960, 565, 260, 0.46], shake: 2.2 },
+    '17': { img: 's17.jpg', z0: 1.02, z1: 1.12, cx0: 0.50, cy0: 0.48, cx1: 0.52, cy1: 0.46, rain: 0.88, fog: 0.88, amber: [915, 565, 360, 0.62], green: [1155, 540, 340, 0.54], sparks: 1.00, lightning: 1.0, shake: 5.0 },
+    '18': { img: 's10.jpg', z0: 1.14, z1: 1.02, cx0: 0.48, cy0: 0.48, cx1: 0.52, cy1: 0.48, rain: 0.45, fog: 1.25, green: [780, 445, 320, 0.36], flashOut: 1 },
+    '19': { img: 's19.jpg', z0: 1.08, z1: 1.00, cx0: 0.50, cy0: 0.48, cx1: 0.50, cy1: 0.46, rain: 0.00, fog: 0.38, dawnMotes: 1, tint: 'rgba(255,204,120,0.06)' },
+    '20': { img: 's20.jpg', z0: 1.01, z1: 1.15, cx0: 0.50, cy0: 0.48, cx1: 0.48, cy1: 0.62, rain: 0.00, fog: 0.45, green: [925, 680, 310, 0.56], coolShift: 1 },
+  };
+
+  const IMAGES = {};
+  let SCENES = [];
+
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const lerp = (a, b, t) => a + (b - a) * t;
+  const smooth = t => { const x = clamp(t, 0, 1); return x * x * (3 - 2 * x); };
+  const flicker = t => 1 + 0.11 * Math.sin(13.7 * t) * Math.sin(5.3 * t);
+
+  function drawGlow(g, x, y, r, rgba, alpha = 1) {
+    if (alpha <= 0.01 || r <= 2) return;
+    g.save();
+    g.globalAlpha = alpha;
+    const gr = g.createRadialGradient(x, y, 0, x, y, r);
+    gr.addColorStop(0, rgba);
+    gr.addColorStop(0.32, rgba.replace(/[\d.]+\)$/, '0.35)'));
+    gr.addColorStop(1, 'rgba(0,0,0,0)');
+    g.fillStyle = gr;
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.fill();
+    g.restore();
+  }
+
+  function drawScene(g, sc, t) {
+    const cfg = SCENE_CFG[sc.id] || SCENE_CFG['01'];
+    const img = IMAGES[cfg.img];
+    const u = smooth((t - sc.start_s) / Math.max(0.01, sc.end_s - sc.start_s));
+
+    const zoom = lerp(cfg.z0, cfg.z1, u);
+    const sh = cfg.shake || 0;
+    const sx = sh ? (Math.sin(t * 27.3) * 0.6 + Math.cos(t * 41.1) * 0.4) * sh : 0;
+    const sy = sh ? (Math.cos(t * 23.7) * 0.6 + Math.sin(t * 37.9) * 0.4) * sh : 0;
+    const bob = cfg.chaseBob ? Math.abs(Math.sin(t * 9.5)) * 11 : 0;
+
+    const cx = lerp(cfg.cx0, cfg.cx1, u) + Math.sin(t * 0.28) * 0.004;
+    const cy = lerp(cfg.cy0, cfg.cy1, u) + Math.cos(t * 0.22) * 0.003;
+
+    const dw = W * zoom;
+    const dh = H * zoom;
+    let dx = clamp(W * 0.5 - cx * dw, W - dw, 0) + sx;
+    let dy = clamp(H * 0.5 - cy * dh, H - dh, 0) + sy - bob;
+
+    g.fillStyle = '#04070d';
+    g.fillRect(0, 0, W, H);
+    if (img) g.drawImage(img, dx - (sh ? 6 : 0), dy - (sh ? 6 : 0), dw + (sh ? 12 : 0), dh + (sh ? 12 : 0));
+
+    // Optional color mood grade
+    if (cfg.tint) {
+      g.fillStyle = cfg.tint;
+      g.fillRect(0, 0, W, H);
+    }
+    // Scene 20 abrupt warm -> eerie teal shadow chill
+    if (cfg.coolShift) {
+      g.fillStyle = `rgba(6,28,34,${u * 0.42})`;
+      g.fillRect(0, 0, W, H);
+    }
+
+    // Dynamic emerald-green lantern / ghostly glow
+    if (cfg.green) {
+      const [gx0, gy0, gr, ga] = cfg.green;
+      const gx = dx + (gx0 / W) * dw;
+      const gy = dy + (gy0 / H) * dh;
+      g.save();
+      g.globalCompositeOperation = 'screen';
+      drawGlow(g, gx, gy, gr * zoom * flicker(t), `rgba(82,255,168,${ga})`, 1);
+      g.restore();
+    }
+    // Warm amber bulb / flashlight clash glow
+    if (cfg.amber) {
+      const [ax0, ay0, ar, aa] = cfg.amber;
+      const ax = dx + (ax0 / W) * dw;
+      const ay = dy + (ay0 / H) * dh;
+      g.save();
+      g.globalCompositeOperation = 'screen';
+      drawGlow(g, ax, ay, ar * zoom * flicker(t * 1.1 + 1.4), `rgba(255,210,120,${aa})`, 1);
+      g.restore();
+    }
+
+    // Drifting ghostly fog layers
+    if (cfg.fog > 0.01) {
+      for (const f of FOG) {
+        const fx = ((f.ph + t * f.sp) % (W + 840)) - 420;
+        const fg = g.createRadialGradient(fx, f.y, 0, fx, f.y, f.rx);
+        fg.addColorStop(0, `rgba(175,205,220,${f.a * cfg.fog})`);
+        fg.addColorStop(1, 'rgba(175,205,220,0)');
+        g.fillStyle = fg;
+        g.beginPath();
+        g.ellipse(fx, f.y, f.rx, f.ry, 0, 0, Math.PI * 2);
+        g.fill();
+      }
+    }
+
+    // Flying sparks (action beats 14, 15, 17)
+    if (cfg.sparks) {
+      g.save();
+      g.globalCompositeOperation = 'screen';
+      for (const sp of SPARKS) {
+        const px = ((sp.x + t * 140 * sp.sp) % W + W) % W;
+        const py = ((sp.y + t * 240 * sp.sp * 0.6) % H + H) % H;
+        const tw = 0.4 + 0.6 * Math.abs(Math.sin(t * 8 + sp.ph));
+        drawGlow(g, px, py, sp.r * 5.2, `rgba(255,212,110,${0.75 * cfg.sparks * tw})`, 1);
+        g.fillStyle = `rgba(255,244,195,${tw * cfg.sparks})`;
+        g.beginPath(); g.arc(px, py, sp.r * 0.5, 0, Math.PI * 2); g.fill();
+      }
+      g.restore();
+    }
+
+    // Warm golden sunrise dust motes (Scene 19)
+    if (cfg.dawnMotes) {
+      g.save();
+      g.globalCompositeOperation = 'screen';
+      for (let i = 0; i < 28; i++) {
+        const s = SPARKS[i];
+        const px = ((s.x + Math.sin(t * 0.4 + s.ph) * 40) % W + W) % W;
+        const py = ((s.y - t * 18) % H + H) % H;
+        drawGlow(g, px, py, s.r * 6, 'rgba(255,226,155,0.45)', 0.6 + 0.3 * Math.sin(t * 1.5 + s.ph));
+      }
+      g.restore();
+    }
+
+    // Slanted pouring rain
+    if (cfg.rain > 0.01) {
+      g.strokeStyle = `rgba(205,226,245,${cfg.rain * 0.34})`;
+      g.lineWidth = 1.6;
+      const nDrops = Math.floor(RAINDROPS.length * cfg.rain);
+      g.beginPath();
+      for (let i = 0; i < nDrops; i++) {
+        const r = RAINDROPS[i];
+        const ry = ((r.y + t * r.sp) % (H + 90)) - 45;
+        const rx = ((r.x - t * r.sp * 0.19) % (W + 300) + (W + 300)) % (W + 300) - 150;
+        g.moveTo(rx, ry);
+        g.lineTo(rx - r.len * 0.22, ry + r.len);
+      }
+      g.stroke();
+    }
+
+    // Dramatic lightning flash pulses (scenes 09, 14, 17)
+    if (cfg.lightning) {
+      const p = Math.pow(Math.max(0, Math.sin(t * 0.92) * Math.sin(t * 3.17)), 18);
+      if (p > 0.05) {
+        g.fillStyle = `rgba(215,245,255,${p * 0.42 * cfg.lightning})`;
+        g.fillRect(0, 0, W, H);
+      }
+    }
+
+    // Bright shockwave flash easing into dawn (scene 18 start)
+    if (cfg.flashOut && t - sc.start_s < 1.8) {
+      const fa = 1 - smooth((t - sc.start_s) / 1.8);
+      g.fillStyle = `rgba(245,252,255,${fa * 0.72})`;
+      g.fillRect(0, 0, W, H);
+    }
+  }
+
+  function findScene(t) {
+    for (let i = 0; i < SCENES.length; i++) {
+      if (t >= SCENES[i].start_s && t < SCENES[i].end_s) return i;
+    }
+    return SCENES.length - 1;
+  }
+
+  window.render = function(tRaw) {
+    const dur = window.DUR || 300;
+    const t = clamp(tRaw, 0, dur);
+    const idx = findScene(t);
+    const sc = SCENES[idx];
+    const fadeWin = 1.05;
+
+    if (idx > 0 && t - sc.start_s < fadeWin) {
+      const prev = SCENES[idx - 1];
+      const a = smooth((t - sc.start_s) / fadeWin);
+      drawScene(ctxA, prev, t);
+      drawScene(ctxB, sc, t);
+      ctx.drawImage(bufA, 0, 0);
+      ctx.save();
+      ctx.globalAlpha = a;
+      ctx.drawImage(bufB, 0, 0);
+      ctx.restore();
+    } else {
+      drawScene(ctx, sc, t);
+    }
+
+    ctx.drawImage(overlayCanvas, 0, 0);
+
+    if (t < 1.2) {
+      ctx.fillStyle = `rgba(3,5,10,${1 - smooth(t / 1.2)})`;
+      ctx.fillRect(0, 0, W, H);
+    } else if (t > dur - 2.6) {
+      ctx.fillStyle = `rgba(3,5,10,${smooth((t - (dur - 2.6)) / 2.6)})`;
+      ctx.fillRect(0, 0, W, H);
+    }
+  };
+
+  function loadImg(name) {
+    return new Promise((res, rej) => {
+      const im = new Image();
+      im.onload = () => res([name, im]);
+      im.onerror = () => rej(new Error('Missing image ' + name));
+      im.src = './' + name;
+    });
+  }
+
+  async function init() {
+    const resp = await fetch('./timeline.json');
+    if (!resp.ok) throw new Error('timeline.json HTTP ' + resp.status);
+    const tl = await resp.json();
+    SCENES = tl.scenes;
+    window.DUR = tl.duration;
+
+    const names = [...new Set(Object.values(SCENE_CFG).map(c => c.img))];
+    const loaded = await Promise.all(names.map(loadImg));
+    for (const [n, im] of loaded) IMAGES[n] = im;
+
+    window.render(0);
+    window.READY = true;
+  }
+
+  init().catch(e => console.error('Horror film init error:', e));
+})();
+</script>
+</body>
+</html>
