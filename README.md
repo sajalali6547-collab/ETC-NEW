@@ -43,3 +43,9 @@ Source code lives on the [`main`](https://github.com/sajalali6547-collab/ETC-NEW
 | File | Audio | Format | Duration | Size |
 | :--- | :--- | :--- | :--- | :--- |
 | [blender_lantern_3d_demo.mp4](https://github.com/sajalali6547-collab/ETC-NEW/raw/demo-videos/blender_lantern_3d_demo.mp4) | Synthesized eerie midnight SFX (wind, rain, pendulum hook creaks, drone, `-13.4 LUFS`) | `1280×720` (24 fps, H.264/AAC) | `6.0s` | `1.8 MB` |
+
+## 9:16 "1-Rule" 3D Horror Loop Short (v0.9.0-horror-loop-9x16)
+
+| File | Audio | Format | Duration | Size |
+| :--- | :--- | :--- | :--- | :--- |
+| [lantern_1rule_loop_9x16.mp4](https://github.com/sajalali6547-collab/ETC-NEW/raw/demo-videos/lantern_1rule_loop_9x16.mp4) | Frame-synced horror SFX (clock ticks, accelerating heartbeat, hook creaks, reveal booms, blackout spark, `-14.2 LUFS`) | `1080×1920` (24 fps, H.264/AAC, seamless loop MAD `2.58`) | `16.0s` | `12.2 MB` |
