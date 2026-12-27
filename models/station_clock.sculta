@@ -1,0 +1,35 @@
+# Vintage haunted railway station clock (faces -Y toward camera, centered at origin)
+# Multi-part watertight assembly, Z-up, meters. Separate hands allow Blender animation.
+
+# Heavy cast-iron outer casing ring
+clock_rim = pipe(0.42, 0.35, 0.12, segs=48) | rot(90, 0, 0) | move(0, 0.04, 0)
+  | mat("cast_iron", color=(0.12, 0.14, 0.16), metallic=0.85, roughness=0.45)
+
+# Aged brass inner bezel collar
+clock_bezel = pipe(0.36, 0.325, 0.075, segs=48) | rot(90, 0, 0) | move(0, 0.015, 0)
+  | mat("aged_brass", color=(0.76, 0.58, 0.24), metallic=0.92, roughness=0.26)
+
+# Back dial face (aged ivory)
+clock_dial = cyl(0.335, 0.036, segs=48) | rot(90, 0, 0) | move(0, 0.060, 0)
+  | mat("ivory_dial", color=(0.78, 0.74, 0.62), metallic=0.04, roughness=0.75)
+
+# 12 raised hour tick marks arranged radially around the face
+_tick = box(0.020, 0.020, 0.060) | move(0, 0.032, 0.275)
+clock_ticks = _tick | radial(12, axis="y")
+  | mat("dark_ink", color=(0.08, 0.07, 0.07), metallic=0.20, roughness=0.60)
+
+# Center brass boss pin
+clock_pin = cyl(0.026, 0.055, segs=24) | rot(90, 0, 0) | move(0, 0.014, 0)
+  | mat("aged_brass", color=(0.76, 0.58, 0.24), metallic=0.92, roughness=0.24)
+
+# Hour hand (pointing straight UP = 12:00)
+hour_hand = box(0.030, 0.016, 0.19) | move(0, 0.016, 0.082)
+  | mat("dark_ink", color=(0.07, 0.06, 0.06), metallic=0.45, roughness=0.38)
+
+# Minute hand (longer, pointing straight UP = 12:00)
+minute_hand = box(0.019, 0.014, 0.265) | move(0, 0.002, 0.118)
+  | mat("dark_ink", color=(0.07, 0.06, 0.06), metallic=0.45, roughness=0.38)
+
+# Mounting stem at bottom of clock
+clock_stem = cyl(0.036, 0.34, segs=24) | move(0, 0.055, -0.54)
+  | mat("cast_iron", color=(0.14, 0.16, 0.18), metallic=0.82, roughness=0.48)

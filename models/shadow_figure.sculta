@@ -1,0 +1,45 @@
+# Tall eerie railway shadow figure silhouette (standing on Z=0, facing -Y)
+# Multi-part watertight assembly, Z-up, meters. Separate eyes glow during reveal!
+
+# Long tattered dark overcoat body (revolved slender silhouette)
+body_coat = revolve([
+  (0.0, 0.0), (0.31, 0.0), (0.28, 0.28), (0.24, 0.65),
+  (0.19, 1.05), (0.22, 1.32), (0.27, 1.56), (0.21, 1.66),
+  (0.09, 1.70), (0.0, 1.70)
+], segs=36) | scale(1.0, 0.62, 1.0)
+  | mat("void_coat", color=(0.03, 0.04, 0.055), metallic=0.05, roughness=0.92)
+
+# High eerie coat collar rim
+collar = torus(0.135, 0.044, segs=24, rings=10) | move(0, 0, 1.68)
+  | mat("void_coat", color=(0.04, 0.055, 0.07), metallic=0.08, roughness=0.88)
+
+# Slender elongated neck
+neck = cyl(0.068, 0.16, segs=24) | move(0, 0, 1.74)
+  | mat("void_skin", color=(0.025, 0.032, 0.04), metallic=0.05, roughness=0.90)
+
+# Uncanny slightly elongated oval head
+head = revolve([
+  (0.0, 1.79), (0.072, 1.81), (0.118, 1.87), (0.132, 1.95),
+  (0.125, 2.04), (0.090, 2.11), (0.038, 2.145), (0.0, 2.155)
+], segs=32) | scale(0.92, 1.05, 1.0)
+  | mat("void_skin", color=(0.025, 0.032, 0.04), metallic=0.05, roughness=0.88)
+
+# Long hanging shadowy arms
+arm_l = cyl(0.054, 0.84, segs=18) | rot(0, 7, 0) | move(-0.275, 0, 1.15)
+  | mat("void_coat", color=(0.03, 0.04, 0.055), metallic=0.05, roughness=0.92)
+arm_r = cyl(0.054, 0.84, segs=18) | rot(0, -7, 0) | move(0.275, 0, 1.15)
+  | mat("void_coat", color=(0.03, 0.04, 0.055), metallic=0.05, roughness=0.92)
+
+# Wide-brimmed old railway/noir hat for instant silhouette terror
+hat_brim = cyl(0.25, 0.024, segs=36) | move(0, 0, 2.075)
+  | mat("void_hat", color=(0.02, 0.025, 0.035), metallic=0.08, roughness=0.85)
+hat_crown = revolve([
+  (0.0, 2.085), (0.138, 2.085), (0.128, 2.19), (0.105, 2.235), (0.0, 2.24)
+], segs=32)
+  | mat("void_hat", color=(0.02, 0.025, 0.035), metallic=0.08, roughness=0.85)
+
+# Two pale emerald-white glowing eyes facing -Y
+eye_l = sphere(0.019, segs=16) | move(-0.044, -0.128, 1.965)
+  | mat("ghost_eyes", color=(0.55, 1.0, 0.82), metallic=0.0, roughness=0.1, emissive=(0.45, 1.0, 0.78))
+eye_r = sphere(0.019, segs=16) | move(0.044, -0.128, 1.965)
+  | mat("ghost_eyes", color=(0.55, 1.0, 0.82), metallic=0.0, roughness=0.1, emissive=(0.45, 1.0, 0.78))
