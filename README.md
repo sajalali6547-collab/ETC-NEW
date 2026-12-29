@@ -49,3 +49,9 @@ Source code lives on the [`main`](https://github.com/sajalali6547-collab/ETC-NEW
 | File | Audio | Format | Duration | Size |
 | :--- | :--- | :--- | :--- | :--- |
 | [lantern_1rule_loop_9x16.mp4](https://github.com/sajalali6547-collab/ETC-NEW/raw/demo-videos/lantern_1rule_loop_9x16.mp4) | Frame-synced horror SFX (clock ticks, accelerating heartbeat, hook creaks, reveal booms, blackout spark, `-14.2 LUFS`) | `1080×1920` (24 fps, H.264/AAC, seamless loop MAD `2.58`) | `16.0s` | `12.2 MB` |
+
+## 10s Outdoor Fashion Lifestyle Reel (9:16, 1080×1920)
+
+| File | Audio | Format | Duration | Size |
+| :--- | :--- | :--- | :--- | :--- |
+| [outdoor_fashion_reel_9x16_10s.mp4](https://github.com/sajalali6547-collab/ETC-NEW/raw/demo-videos/outdoor_fashion_reel_9x16_10s.mp4) | Synthesized breezy lo-fi chill groove (cut-synced whooshes, `-14.0 LUFS`) | `1080×1920` (24 fps, H.264/AAC) | `10.0s` | `6.9 MB` |
