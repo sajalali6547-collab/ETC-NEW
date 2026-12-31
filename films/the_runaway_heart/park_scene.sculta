@@ -1,0 +1,95 @@
+# Romantic Twilight Park Scene (Z-up, meters)
+# Clean multi-part watertight hero assets (helpers prefixed with '_' to avoid duplicate export)
+
+# ---- 1. Park Bench (centered at X=0, Y=0, sitting on Z=0, facing -Y) ----
+_seat_slats = [
+  box(2.24, 0.088, 0.032) | bevel("all", 0.008, 2) | move(0, -0.20 + i * 0.10, 0.465 - (0.015 if i == 4 else 0.0) + (0.008 if i == 0 else 0.0))
+  for i in range(5)
+]
+bench_seat = union(_seat_slats) | mat("teak_wood", color=(0.34, 0.19, 0.10), roughness=0.48, metallic=0.0)
+
+_back_slats = [
+  box(2.24, 0.030, 0.092) | bevel("all", 0.007, 2) | rot(-14, 0, 0) | move(0, 0.25 + i * 0.029, 0.62 + i * 0.112)
+  for i in range(4)
+]
+bench_back = union(_back_slats) | mat("teak_wood_back", color=(0.32, 0.17, 0.09), roughness=0.50, metallic=0.0)
+
+_bench_iron_frames = [
+  union([
+    box(0.046, 0.052, 0.455) | bevel("all", 0.008, 2) | move(xf, -0.21, 0.2275),
+    box(0.046, 0.052, 0.455) | bevel("all", 0.008, 2) | move(xf, 0.21, 0.2275),
+    box(0.048, 0.50, 0.042) | bevel("all", 0.007, 2) | move(xf, 0.0, 0.435),
+    box(0.032, 0.44, 0.030) | bevel("all", 0.005, 2) | move(xf, 0.0, 0.18),
+    box(0.044, 0.048, 0.58) | bevel("all", 0.007, 2) | rot(-14, 0, 0) | move(xf, 0.285, 0.72),
+    box(0.078, 0.088, 0.022) | bevel("all", 0.005, 2) | move(xf, -0.21, 0.011),
+    box(0.078, 0.088, 0.022) | bevel("all", 0.005, 2) | move(xf, 0.21, 0.011)
+  ])
+  for xf in [-0.96, 0.0, 0.96]
+]
+
+_bench_armrests = [
+  union([
+    box(0.038, 0.042, 0.21) | bevel("all", 0.006, 2) | move(xf, -0.21, 0.55),
+    box(0.054, 0.51, 0.028) | bevel("all", 0.008, 2) | move(xf, 0.01, 0.655),
+    torus(0.045, 0.013, segs=18, rings=12) | rot(0, 90, 0) | move(xf, -0.23, 0.618)
+  ])
+  for xf in [-0.96, 0.96]
+]
+bench_iron = union(_bench_iron_frames + _bench_armrests) | mat("wrought_iron", color=(0.07, 0.08, 0.10), metallic=0.88, roughness=0.36)
+
+_bolt_heads = [
+  cyl(0.011, 0.014, 10) | rot(90, 0, 0) | move(xf, 0.22 + i * 0.029, 0.62 + i * 0.112)
+  for xf in [-0.96, 0.96]
+  for i in range(4)
+]
+bench_bolts = union(_bolt_heads) | mat("aged_brass", color=(0.76, 0.56, 0.24), metallic=0.92, roughness=0.28)
+
+# ---- 2. Classic Victorian Streetlamp at (1.05, 0.65, 0) ----
+_lx = 1.05
+_ly = 0.65
+_lamp_profile = [
+  (0.0, 0.0), (0.24, 0.0), (0.24, 0.08), (0.20, 0.14), (0.18, 0.34),
+  (0.14, 0.42), (0.125, 0.72), (0.10, 0.78), (0.075, 0.84),
+  (0.056, 2.05), (0.082, 2.11), (0.050, 2.17), (0.044, 2.48),
+  (0.092, 2.55), (0.098, 2.61), (0.0, 2.61)
+]
+lamp_post = revolve(_lamp_profile, segs=16) | move(_lx, _ly, 0.0) | mat("lamp_iron", color=(0.06, 0.07, 0.09), metallic=0.90, roughness=0.34)
+
+_cage_base = cyl(0.145, 0.055, 8) | move(_lx, _ly, 2.625)
+_cage_top = cyl(0.195, 0.042, 8) | move(_lx, _ly, 3.005)
+_roof_cap = cone(0.215, 0.045, 0.175, 8) | move(_lx, _ly, 3.11)
+_finial_ball = sphere(0.036, segs=14, rings=10) | move(_lx, _ly, 3.225)
+_finial_tip = cone(0.020, 0.004, 0.105, 10) | move(_lx, _ly, 3.30)
+_cage_struts = [
+  box(0.018, 0.018, 0.37) | rot(0, 0, a * 90 + 45) | move(_lx + 0.132 * cos((a * 90 + 45) * pi / 180), _ly + 0.132 * sin((a * 90 + 45) * pi / 180), 2.815)
+  for a in range(4)
+]
+lamp_cage = union([_cage_base, _cage_top, _roof_cap, _finial_ball, _finial_tip] + _cage_struts) | mat("lamp_brass", color=(0.55, 0.40, 0.18), metallic=0.90, roughness=0.30)
+
+lamp_glass = cone(0.125, 0.168, 0.34, 8) | move(_lx, _ly, 2.815) | mat("lamp_glass", color=(1.0, 0.88, 0.65), alpha=0.26, roughness=0.08, metallic=0.0)
+lamp_bulb = ellipsoid(0.052, 0.052, 0.072) | move(_lx, _ly, 2.82) | mat("lamp_bulb", color=(1.0, 0.84, 0.52), emissive=(1.0, 0.78, 0.40), roughness=0.2)
+
+# ---- 3. Stone Promenade Balustrade in Background (Y = 1.85) ----
+_by = 1.85
+_curb_bottom = box(6.8, 0.30, 0.16) | bevel("all", 0.018, 2) | move(0.0, _by, 0.08)
+_top_rail = box(6.8, 0.32, 0.10) | bevel("all", 0.020, 2) | move(0.0, _by, 0.79)
+_bal_profile = [
+  (0.0, 0.0), (0.068, 0.0), (0.068, 0.07), (0.045, 0.12), (0.062, 0.23),
+  (0.046, 0.34), (0.036, 0.46), (0.058, 0.52), (0.064, 0.58), (0.0, 0.58)
+]
+_balusters = [
+  revolve(_bal_profile, segs=10) | move(-2.8 + i * 0.40, _by, 0.16)
+  for i in range(15)
+]
+_pier_l = box(0.42, 0.42, 0.94) | bevel("all", 0.025, 2) | move(-1.75, _by, 0.47)
+_pier_r = box(0.42, 0.42, 0.94) | bevel("all", 0.025, 2) | move(1.75, _by, 0.47)
+_cap_l = box(0.50, 0.50, 0.07) | bevel("all", 0.018, 2) | move(-1.75, _by, 0.975)
+_cap_r = box(0.50, 0.50, 0.07) | bevel("all", 0.018, 2) | move(1.75, _by, 0.975)
+balustrade = union([_curb_bottom, _top_rail, _pier_l, _pier_r, _cap_l, _cap_r] + _balusters) | mat("stone_rail", color=(0.24, 0.26, 0.32), roughness=0.72, metallic=0.0)
+
+_globe_base_l = cyl(0.095, 0.06, 12) | move(-1.75, _by, 1.04)
+_globe_base_r = cyl(0.095, 0.06, 12) | move(1.75, _by, 1.04)
+pier_bases = union([_globe_base_l, _globe_base_r]) | mat("pier_brass", color=(0.50, 0.37, 0.17), metallic=0.88, roughness=0.32)
+
+pier_globe_l = sphere(0.115, segs=16, rings=12) | move(-1.75, _by, 1.175) | mat("glow_globe_l", color=(1.0, 0.80, 0.52), emissive=(1.0, 0.72, 0.36), roughness=0.15)
+pier_globe_r = sphere(0.115, segs=16, rings=12) | move(1.75, _by, 1.175) | mat("glow_globe_r", color=(1.0, 0.80, 0.52), emissive=(1.0, 0.72, 0.36), roughness=0.15)
